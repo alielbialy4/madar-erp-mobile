@@ -1,13 +1,16 @@
-import React from 'react';
+import React, { forwardRef } from 'react';
 import { StyleSheet, TextInput as RNTextInput, TextInputProps, type StyleProp, type TextStyle } from 'react-native';
 import { inputTextAlign, inputTextAlignNumeric, textAlignStart, textLtr, textRtlBase } from '@/constants/layout';
 import { fonts, resolveTajawalFontOnly } from '@/constants/fonts';
 
-type AppTextInputProps = TextInputProps & {
+export type AppTextInputProps = TextInputProps & {
   numeric?: boolean;
 };
 
-export function AppTextInput({ style, textAlign, numeric, ...props }: AppTextInputProps) {
+export const AppTextInput = forwardRef<RNTextInput, AppTextInputProps>(function AppTextInput(
+  { style, textAlign, numeric, ...props },
+  ref,
+) {
   const flat = StyleSheet.flatten(style) as TextStyle | undefined;
   const fontStyle = resolveTajawalFontOnly(style as StyleProp<TextStyle>, fonts.medium);
 
@@ -23,12 +26,13 @@ export function AppTextInput({ style, textAlign, numeric, ...props }: AppTextInp
 
   return (
     <RNTextInput
+      ref={ref}
       {...props}
       textAlign={textAlign ?? (numeric ? inputTextAlignNumeric : inputTextAlign)}
       {...(numeric ? { 'data-numeric': 'true' } : undefined)}
       style={[fontStyle, { writingDirection }, trailingStyle]}
     />
   );
-}
+});
 
 export const TextInput = AppTextInput;

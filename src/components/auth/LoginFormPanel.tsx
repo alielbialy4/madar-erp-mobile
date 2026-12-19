@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useMemo, useRef } from 'react';
+import { Pressable, StyleSheet, TextInput as RNTextInput, View, useWindowDimensions } from 'react-native';
 import type { Control, FieldErrors } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -44,6 +44,8 @@ export function LoginFormPanel({
   onOpenLegalSupport,
 }: Props) {
   const c = useColors();
+  const emailRef = useRef<RNTextInput>(null);
+  const passwordRef = useRef<RNTextInput>(null);
   const { width, height } = useWindowDimensions();
   const isTablet = width >= responsive.tabletMinSplit;
   const compact = keyboardOpen && !isTablet;
@@ -268,6 +270,9 @@ export function LoginFormPanel({
                   onChangeText={onChange}
                   placeholder={authCopy.tenantIdPlaceholder}
                   autoCapitalize="none"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => emailRef.current?.focus()}
                   prefixIcon="apartment"
                   onFocus={onFieldFocus}
                 />
@@ -281,6 +286,7 @@ export function LoginFormPanel({
             render={({ field: { onChange, value } }) => (
               <View style={styles.fieldBlock}>
                 <AppInput
+                  ref={emailRef}
                   label={authCopy.email}
                   value={value}
                   onChangeText={onChange}
@@ -288,6 +294,9 @@ export function LoginFormPanel({
                   autoCapitalize="none"
                   keyboardType="email-address"
                   autoComplete="email"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => passwordRef.current?.focus()}
                   error={errors.email?.message}
                   required
                   prefixIcon="mail-outline"
@@ -303,11 +312,14 @@ export function LoginFormPanel({
             render={({ field: { onChange, value } }) => (
               <View style={styles.fieldBlock}>
                 <AppPasswordInput
+                  ref={passwordRef}
                   label={authCopy.password}
                   value={value}
                   onChangeText={onChange}
                   placeholder={authCopy.passwordPlaceholder}
                   autoComplete="password"
+                  returnKeyType="done"
+                  onSubmitEditing={onSubmit}
                   error={errors.password?.message}
                   required
                   prefixIcon="lock-outline"
@@ -338,6 +350,7 @@ export function LoginFormPanel({
             <Pressable
               onPress={onOpenLegalSupport}
               accessibilityRole="button"
+              hitSlop={8}
               style={({ pressed }) => [
                 { paddingVertical: spacing.xs, paddingHorizontal: spacing.sm, marginBottom: spacing.xs, opacity: pressed ? 0.7 : 1 },
               ]}

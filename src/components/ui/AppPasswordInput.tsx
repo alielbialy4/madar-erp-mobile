@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Pressable, TextInputProps, View } from 'react-native';
+import React, { forwardRef, useState } from 'react';
+import { Pressable, TextInput as RNTextInput, TextInputProps, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { flexRow, inputTextAlign, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
@@ -16,17 +16,20 @@ type Props = Omit<TextInputProps, 'secureTextEntry'> & {
   prefixIcon?: keyof typeof MaterialIcons.glyphMap;
 };
 
-export function AppPasswordInput({
-  label,
-  error,
-  required,
-  prefixIcon,
-  style,
-  textAlign,
-  onFocus,
-  onBlur,
-  ...props
-}: Props) {
+export const AppPasswordInput = forwardRef<RNTextInput, Props>(function AppPasswordInput(
+  {
+    label,
+    error,
+    required,
+    prefixIcon,
+    style,
+    textAlign,
+    onFocus,
+    onBlur,
+    ...props
+  },
+  ref,
+) {
   const c = useColors();
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -38,16 +41,17 @@ export function AppPasswordInput({
           <AppText style={{ color: c.text, fontSize: typography.label, fontFamily: fonts.medium, fontWeight: '600' }}>
             {label}
           </AppText>
-          {required ? <AppText style={{ color: c.danger, fontSize: typography.label }}>*</AppText> : null}
+          {required ? <AppText style={{ color: c.danger, fontSize: typography.label }} translate={false}>*</AppText> : null}
         </View>
       ) : null}
       <View style={{ position: 'relative' }}>
         {prefixIcon ? (
-          <View style={{ position: 'absolute', start: spacing.md, top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }}>
+          <View pointerEvents="none" style={{ position: 'absolute', start: spacing.md, top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }}>
             <MaterialIcons name={prefixIcon} size={18} color={focused ? c.accent : c.textCaption} />
           </View>
         ) : null}
         <AppTextInput
+          ref={ref}
           placeholderTextColor={c.textCaption}
           textAlign={textAlign ?? inputTextAlign}
           secureTextEntry={!visible}
@@ -61,7 +65,7 @@ export function AppPasswordInput({
           }}
           style={[
             {
-              minHeight: 44,
+              minHeight: 48,
               borderWidth: focused ? 2 : 1,
               borderColor: error ? c.danger : focused ? c.ring : c.borderSubtle,
               borderRadius: radius.input,
@@ -104,4 +108,4 @@ export function AppPasswordInput({
       {error ? <AppText style={{ color: c.danger, fontSize: typography.tiny }}>{error}</AppText> : null}
     </View>
   );
-}
+});

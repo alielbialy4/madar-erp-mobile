@@ -21,9 +21,10 @@ type Props = {
   style?: ViewStyle;
   fullWidth?: boolean;
   icon?: React.ReactNode;
+  accessibilityLabel?: string;
 };
 
-export function AppButton({ title, onPress, disabled, loading, variant = 'primary', size = 'default', style, fullWidth, icon }: Props) {
+export function AppButton({ title, onPress, disabled, loading, variant = 'primary', size = 'default', style, fullWidth, icon, accessibilityLabel }: Props) {
   const c = useColors();
   const scale = useRef(new Animated.Value(1)).current;
   const isDisabled = Boolean(disabled || loading);
@@ -73,12 +74,15 @@ export function AppButton({ title, onPress, disabled, loading, variant = 'primar
   const horizontalPadding = size === 'sm' ? spacing.md : size === 'lg' ? spacing.xxl : size === 'xl' ? spacing.xxxl : spacing.lg;
   const titleSize = size === 'sm' ? typography.label : size === 'xl' ? typography.cardTitle : typography.body;
 
+  const { flex: outerFlex, ...pressableStyle } = style ?? {};
+
   return (
-    <Animated.View style={[{ transform: [{ scale }], minWidth: 0, flexShrink: 1 }, fullWidth && styles.fullWidth, style?.flex !== undefined && { flex: style.flex }]}>
+    <Animated.View style={[{ transform: [{ scale }], minWidth: 0, flexShrink: 1 }, fullWidth && styles.fullWidth, outerFlex !== undefined && { flex: outerFlex }]}>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? title}
         disabled={isDisabled}
-        accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
+        accessibilityState={loading ? { disabled: true, busy: true } : { disabled: isDisabled }}
         onPress={isDisabled ? undefined : handlePress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
@@ -92,7 +96,7 @@ export function AppButton({ title, onPress, disabled, loading, variant = 'primar
             opacity: isDisabled ? 0.48 : pressed ? 0.84 : 1,
           },
           fullWidth && styles.fullWidth,
-          style,
+          pressableStyle,
         ]}
       >
         {loading ? (

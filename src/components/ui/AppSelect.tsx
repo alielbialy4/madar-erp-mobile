@@ -39,22 +39,29 @@ export function AppSelect({ label, value, options, onChange, variant = 'soft', r
   return (
     <View style={{ gap: spacing.sm }}>
       {label ? (
-        <AppText style={{ color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.label, ...textStart }}>
-          {label}
-        </AppText>
+        <View style={{ ...flexRow, alignItems: 'center', gap: 2 }}>
+          <AppText style={{ color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.label, ...textStart }}>
+            {label}
+          </AppText>
+          {required ? <AppText style={{ color: c.danger, fontSize: typography.label }} translate={false}>*</AppText> : null}
+        </View>
       ) : null}
-      <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+      <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup">
         {options.map((option, index) => {
           const selected = option.value === value;
           return (
             <Pressable
               key={`${option.value}-${index}`}
               onPress={() => onChange(option.value)}
+              hitSlop={4}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              accessibilityLabel={option.label}
               style={{
-                minHeight: 36,
+                minHeight: 42,
                 borderRadius: radius.lg,
                 borderWidth: 1,
-                borderColor: selected ? c.accent : c.border,
+                borderColor: error && !selected ? c.danger : selected ? c.accent : c.border,
                 paddingHorizontal: spacing.md,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -77,6 +84,7 @@ export function AppSelect({ label, value, options, onChange, variant = 'soft', r
           );
         })}
       </View>
+      {error ? <AppText style={{ color: c.danger, fontSize: typography.tiny }}>{error}</AppText> : null}
     </View>
   );
 }

@@ -131,6 +131,8 @@ export function AppDatePicker({ label, value, onChange, error, required, minimum
     <View>
       <Pressable
         disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={label ? `${label}${displayValue ? `: ${displayValue}` : ''}` : 'اختر التاريخ'}
         accessibilityState={{ disabled }}
         onPress={() => { setDraft(parseIsoDate(value)); setOpen(true); }}
         style={{ opacity: disabled ? 0.55 : 1 }}

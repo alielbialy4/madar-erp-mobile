@@ -30,7 +30,8 @@ export function AppSearchField({ value, onChangeText, compact, ...props }: Props
       {value.length > 0 ? (
         <Pressable
           onPress={() => onChangeText('')}
-          style={{ position: 'absolute', end: spacing.md, top: compact ? 10 : 12 }}
+          hitSlop={10}
+          style={{ position: 'absolute', end: spacing.md, top: compact ? 11 : 14 }}
           accessibilityRole="button"
           accessibilityLabel="مسح البحث"
         >

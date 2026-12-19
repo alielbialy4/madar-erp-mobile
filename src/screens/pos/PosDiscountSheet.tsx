@@ -10,6 +10,7 @@ import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { money, numberText } from '@/utils/format';
+import { parseLocalizedNumber, sanitizeNumericText } from '@/utils/numericInput';
 
 type Props = {
   visible: boolean;
@@ -57,8 +58,8 @@ export function PosDiscountSheet({
     }
   }, [visible, currentPercent, currentAmount]);
 
-  const parsed = Number(draft.replace(',', '.'));
-  const validNum = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  const parsed = parseLocalizedNumber(draft);
+  const validNum = parsed !== null && parsed > 0 ? parsed : 0;
 
   const previewAmount = useMemo(() => {
     if (!allowManualDiscount || maxManualDiscountPercent <= 0 || validNum <= 0) return 0;
@@ -197,7 +198,7 @@ export function PosDiscountSheet({
               <View style={styles.inputShell}>
                 <TextInput
                   value={draft}
-                  onChangeText={setDraft}
+                  onChangeText={(raw) => setDraft(sanitizeNumericText(raw, { allowDecimal: true, maxDecimals: 2 }))}
                   placeholder={mode === 'percent' ? 'مثال: 10' : 'مثال: 25.00'}
                   placeholderTextColor={c.textCaption}
                   keyboardType="decimal-pad"

@@ -35,6 +35,7 @@ import { useBranchStore } from '@/store/branchStore';
 import { useNetworkStore } from '@/store/networkStore';
 import { cartTotals, usePosStore } from '@/store/posStore';
 import { cartLineKey } from '@/utils/cartLine';
+import { isIntermediateNumericText, parseLocalizedNumber, sanitizeNumericText } from '@/utils/numericInput';
 import type { ActiveShift, CartLineSelectedOption, Customer, Coupon, Product, PosCheckoutPaymentType, SalePayload, LayawayTerms } from '@/types/api';
 import { computePosCheckoutTotals, posAllowsCoupon, posAllowsDiscount, type PosOrderType } from '@/utils/posTotals';
 import {
@@ -407,8 +408,18 @@ export function POSScreen({ navigation }: { navigation: any }) {
 
   const handleManualDiscountPercentChange = useCallback(
     (val: string) => {
-      const num = Number(val);
-      if (!Number.isFinite(num) || num < 0) {
+      const cleaned = sanitizeNumericText(val, { allowDecimal: true, maxDecimals: 2 });
+      if (!cleaned) {
+        setManualDiscountPercent('');
+        setManualDiscount('');
+        return;
+      }
+      if (isIntermediateNumericText(cleaned)) {
+        setManualDiscountPercent(cleaned);
+        return;
+      }
+      const num = parseLocalizedNumber(cleaned);
+      if (num === null || num < 0) {
         setManualDiscountPercent('');
         setManualDiscount('');
         return;
@@ -417,7 +428,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         toast.error(`الحد الأقصى للخصم اليدوي في هذا الفرع هو ${maxManualDiscountPercent}%`);
       }
       const clampedPct = Math.min(num, maxManualDiscountPercent);
-      setManualDiscountPercent(clampedPct === 0 ? '' : String(clampedPct));
+      setManualDiscountPercent(clampedPct === 0 ? cleaned : clampedPct === num ? cleaned : String(clampedPct));
       const amount =
         Math.min(Math.round(((maxManualDiscountable * clampedPct) / 100) * 100) / 100, effectiveMaxDiscountAmount);
       setManualDiscount(amount > 0 ? String(amount) : '');
@@ -427,8 +438,18 @@ export function POSScreen({ navigation }: { navigation: any }) {
 
   const handleManualDiscountAmountChange = useCallback(
     (val: string) => {
-      const num = Number(val);
-      if (!Number.isFinite(num) || num < 0) {
+      const cleaned = sanitizeNumericText(val, { allowDecimal: true, maxDecimals: 2 });
+      if (!cleaned) {
+        setManualDiscount('');
+        setManualDiscountPercent('');
+        return;
+      }
+      if (isIntermediateNumericText(cleaned)) {
+        setManualDiscount(cleaned);
+        return;
+      }
+      const num = parseLocalizedNumber(cleaned);
+      if (num === null || num < 0) {
         setManualDiscount('');
         setManualDiscountPercent('');
         return;
@@ -437,7 +458,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         toast.error(`الحد الأقصى للخصم اليدوي في هذا الفرع هو ${maxManualDiscountPercent}%`);
       }
       const clamped = Math.min(num, effectiveMaxDiscountAmount);
-      setManualDiscount(clamped === 0 ? '' : String(clamped));
+      setManualDiscount(clamped === 0 ? cleaned : clamped === num ? cleaned : String(clamped));
       const pct =
         maxManualDiscountable > 0 ? Math.round((clamped / maxManualDiscountable) * 10000) / 100 : 0;
       setManualDiscountPercent(pct > 0 ? String(pct) : '');

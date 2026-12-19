@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { TextInputProps, View } from 'react-native';
+import React, { forwardRef, useState } from 'react';
+import { TextInput as RNTextInput, TextInputProps, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { flexRow, inputTextAlign, isRtl, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
@@ -17,7 +17,10 @@ type Props = TextInputProps & {
   prefixIcon?: keyof typeof MaterialIcons.glyphMap;
 };
 
-export function AppInput({ label, error, required, style, textAlign, prefixIcon, placeholder, onFocus, onBlur, ...props }: Props) {
+export const AppInput = forwardRef<RNTextInput, Props>(function AppInput(
+  { label, error, required, style, textAlign, prefixIcon, placeholder, onFocus, onBlur, ...props },
+  ref,
+) {
   const c = useColors();
   const tx = useTu();
   const [focused, setFocused] = useState(false);
@@ -34,6 +37,7 @@ export function AppInput({ label, error, required, style, textAlign, prefixIcon,
       <View style={{ position: 'relative' }}>
         {prefixIcon ? (
           <View
+            pointerEvents="none"
             style={{
               position: 'absolute',
               ...(isRtl ? { right: spacing.md } : { left: spacing.md }),
@@ -47,6 +51,7 @@ export function AppInput({ label, error, required, style, textAlign, prefixIcon,
           </View>
         ) : null}
         <AppTextInput
+          ref={ref}
           placeholder={resolvedPlaceholder}
           placeholderTextColor={c.textCaption}
           textAlign={textAlign ?? inputTextAlign}
@@ -60,7 +65,7 @@ export function AppInput({ label, error, required, style, textAlign, prefixIcon,
           }}
           style={[
             {
-              minHeight: 44,
+              minHeight: 48,
               borderWidth: focused ? 2 : 1,
               borderColor: error ? c.danger : focused ? c.ring : c.border,
               borderRadius: radius.md,
@@ -70,7 +75,7 @@ export function AppInput({ label, error, required, style, textAlign, prefixIcon,
                   : { paddingLeft: spacing.xxxl, paddingRight: spacing.md }
                 : { paddingHorizontal: spacing.md }),
               color: c.text,
-              backgroundColor: focused ? c.surface : c.surface,
+              backgroundColor: c.surface,
               fontSize: typography.body,
               fontFamily: fonts.medium,
               ...textStart,
@@ -84,4 +89,4 @@ export function AppInput({ label, error, required, style, textAlign, prefixIcon,
       {error ? <AppText style={{ color: c.danger, fontSize: typography.tiny }}>{error}</AppText> : null}
     </View>
   );
-}
+});

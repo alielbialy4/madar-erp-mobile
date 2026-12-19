@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppBottomSheet } from '@/components/layout';
@@ -51,13 +51,16 @@ export function PosCouponSheet({
   const c = useColors();
   const styles = useMemo(() => createStyles(c), [c]);
   const [validating, setValidating] = useState(false);
+  const validatingRef = useRef(false);
 
   const handleValidate = async () => {
-    if (!couponCode.trim() || validating) return;
+    if (!couponCode.trim() || validating || validatingRef.current) return;
+    validatingRef.current = true;
     setValidating(true);
     try {
       await onValidateCoupon();
     } finally {
+      validatingRef.current = false;
       setValidating(false);
     }
   };
@@ -138,6 +141,8 @@ export function PosCouponSheet({
                   {couponCode.trim() ? (
                     <Pressable
                       onPress={() => onCouponCodeChange('')}
+                      hitSlop={8}
+                      accessibilityRole="button"
                       style={styles.clearInputBtn}
                       accessibilityLabel="مسح الكود"
                     >

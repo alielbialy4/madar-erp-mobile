@@ -27,6 +27,7 @@ export function AppIconButton({ icon, onPress, disabled, size = 22, color, varia
       accessibilityLabel={accessibilityLabel}
       disabled={disabled}
       onPress={onPress}
+      hitSlop={8}
       style={({ pressed }) => [
         {
           width: 40,

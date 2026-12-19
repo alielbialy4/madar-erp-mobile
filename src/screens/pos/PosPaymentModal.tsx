@@ -698,7 +698,7 @@ export function PosPaymentModal({
               <InputCol>
                 <AppInput
                   label={paymentType === 'gift_card' ? 'المدفوع (الباقي)' : 'المدفوع'}
-                  keyboardType="numeric"
+                  keyboardType="decimal-pad"
                   value={paid}
                   onChangeText={onPaidChange}
                   placeholder="0.00"
@@ -1049,7 +1049,7 @@ export function PosPaymentModal({
                   <InputCol>
                     <AppInput
                       label="نسبة الزيادة %"
-                      keyboardType="numeric"
+                      keyboardType="decimal-pad"
                       value={layawayMarkupPercent}
                       onChangeText={onLayawayMarkupPercentChange}
                       placeholder="0"
@@ -1070,7 +1070,7 @@ export function PosPaymentModal({
                     <AppInput
                       label="الدفعة المقدمة"
                       required
-                      keyboardType="numeric"
+                      keyboardType="decimal-pad"
                       value={paid}
                       onChangeText={onPaidChange}
                       placeholder="0.00"
@@ -1179,6 +1179,9 @@ export function PosPaymentModal({
                     return (
                       <Pressable
                         key={pct}
+                        hitSlop={4}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isPctActive }}
                         onPress={() => {
                           if (pct === 0) {
                             onManualDiscountChange('0');
@@ -1187,8 +1190,10 @@ export function PosPaymentModal({
                           }
                         }}
                         style={{
-                          paddingHorizontal: 10,
-                          paddingVertical: 5,
+                          minHeight: 38,
+                          paddingHorizontal: 12,
+                          paddingVertical: 8,
+                          justifyContent: 'center',
                           borderRadius: radius.md,
                           borderWidth: 1,
                           borderColor: isPctActive ? c.primary : c.border,

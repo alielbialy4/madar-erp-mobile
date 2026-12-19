@@ -41,7 +41,14 @@ const FULLSCREEN_INSET_SIDE = spacing.lg;
 const FULLSCREEN_INSET_TOP = spacing.xl;
 const FULLSCREEN_INSET_BOTTOM = spacing.md;
 
-export function AppBottomSheet({
+export function AppBottomSheet(props: Props) {
+  // PERF-003 / PERF-002: Do not mount closed sheet trees or keyboard listeners
+  // across the 18-23+ permanently declared sheets in POS & Navbar.
+  if (!props.visible) return null;
+  return <AppBottomSheetContent {...props} />;
+}
+
+function AppBottomSheetContent({
   visible,
   onClose,
   children,
@@ -59,7 +66,7 @@ export function AppBottomSheet({
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const keyboardHeight = useKeyboardHeight();
+  const keyboardHeight = useKeyboardHeight(visible);
   const androidKeyboardHeight = Platform.OS === 'android' ? keyboardHeight : 0;
   const closingRef = useRef(false);
   const isTabletSheet = width >= 600;

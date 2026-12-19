@@ -10,20 +10,21 @@ import { getAllowedModesForPosScreen } from './viewModeRoutePolicy';
 
 const Stack = createNativeStackNavigator<POSStackParamList>();
 
-
-function guardPosScreen<K extends keyof POSStackParamList>(
-  screen: K,
-  Component: React.ComponentType<any>,
-): React.ComponentType<any> {
-  return withViewModeGuard(Component, getAllowedModesForPosScreen(screen));
-}
+// PERF-006: Hoist guarded screen components to module scope so navigator
+// re-renders never change component identity and unmount/remount POSScreen.
+const GuardedPOSHome = withViewModeGuard(POSScreen, getAllowedModesForPosScreen('POSHome'));
+const GuardedDiningTableOrder = withViewModeGuard(
+  TableOrderScreen,
+  getAllowedModesForPosScreen('DiningTableOrder'),
+);
+const GuardedWaiterPos = withViewModeGuard(WaiterPosScreen, getAllowedModesForPosScreen('WaiterPos'));
 
 export function POSStack() {
   return (
     <Stack.Navigator screenOptions={rtlStackScreenOptions}>
-      <Stack.Screen name="POSHome" component={guardPosScreen('POSHome', POSScreen)} />
-      <Stack.Screen name="DiningTableOrder" component={guardPosScreen('DiningTableOrder', TableOrderScreen)} />
-      <Stack.Screen name="WaiterPos" component={guardPosScreen('WaiterPos', WaiterPosScreen)} />
+      <Stack.Screen name="POSHome" component={GuardedPOSHome} />
+      <Stack.Screen name="DiningTableOrder" component={GuardedDiningTableOrder} />
+      <Stack.Screen name="WaiterPos" component={GuardedWaiterPos} />
     </Stack.Navigator>
   );
 }

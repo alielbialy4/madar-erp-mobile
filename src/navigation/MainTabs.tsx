@@ -227,19 +227,23 @@ export function MainTabs() {
             />
           ) : null}
         </View>
-        <Sidebar
-          visible={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
-          activeRoute={activeSidebarRoute}
-          onNavigate={handleSidebarNavigate}
-          onOpenCommandPalette={() => { setSidebarOpen(false); setCommandOpen(true); }}
-        />
-        <CommandPalette
-          visible={commandOpen}
-          onClose={() => setCommandOpen(false)}
-          entries={catalog}
-          onSelect={handleCatalogSelect}
-        />
+        {sidebarOpen ? (
+          <Sidebar
+            visible={sidebarOpen}
+            onClose={() => setSidebarOpen(false)}
+            activeRoute={activeSidebarRoute}
+            onNavigate={handleSidebarNavigate}
+            onOpenCommandPalette={() => { setSidebarOpen(false); setCommandOpen(true); }}
+          />
+        ) : null}
+        {commandOpen ? (
+          <CommandPalette
+            visible={commandOpen}
+            onClose={() => setCommandOpen(false)}
+            entries={catalog}
+            onSelect={handleCatalogSelect}
+          />
+        ) : null}
       </View>
     </NavShellProvider>
   );

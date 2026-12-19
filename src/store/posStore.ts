@@ -296,10 +296,10 @@ export const usePosStore = create<PosState>((set, get) => ({
         const catalog = response.data;
         if (catalog && response.status === 'success') {
           if (!isCurrentScope()) return;
-          await savePosCatalog(catalog, branchId);
-          if (!isCurrentScope()) return;
           const nextState = applyCatalogToState(catalog, catalog.generated_at ?? new Date().toISOString());
           set(nextState);
+          // PERF-007: Persist catalog asynchronously after state update so POS UI paints immediately.
+          void savePosCatalog(catalog, branchId).catch(() => undefined);
           void prewarmReceiptLogoFromSettings(nextState.catalogSettings);
           await get().refreshPendingOrders();
           return;
@@ -361,7 +361,28 @@ export const usePosStore = create<PosState>((set, get) => ({
       ? channelUnitPriceFromProduct(product, channelId, variantId, resolvedUnitId)
       : unitSellingPrice(product, variantId, resolvedUnitId);
 
-    const newLine = {
+    const branchId = useBranchStore.getState().activeBranch?.id;
+    let warmRoute: {
+      kitchen_route_type: 'screen' | 'printer' | 'none';
+      kitchen_printer_id: string | null;
+      kitchen_station_id: string | null;
+    } | null = null;
+    if (branchId) {
+      try {
+        // PERF-002: Resolve kitchen route synchronously from warm cache to avoid a 2nd cart clone + full POSScreen re-render.
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { resolveKitchenRouteSync } = require('@/services/printing/kitchenRoutingResolver');
+        warmRoute = resolveKitchenRouteSync(branchId, {
+          id: product.id,
+          name: product.name,
+          category_id: product.category_id ?? null,
+        });
+      } catch {
+        warmRoute = null;
+      }
+    }
+
+    const newLine: CartLine = {
       product_id: product.id,
       product_name: product.name,
       quantity: 1,
@@ -371,14 +392,14 @@ export const usePosStore = create<PosState>((set, get) => ({
       variant_id: variantId,
       variant_name: variant?.name ?? null,
       selected_options: selectedOptions && selectedOptions.length > 0 ? selectedOptions : undefined,
+      ...(warmRoute ?? {}),
     };
     set({
       cart: [...current, newLine],
       error: null,
     });
 
-    const branchId = useBranchStore.getState().activeBranch?.id;
-    if (branchId) {
+    if (branchId && !warmRoute) {
       const lineKey = cartLineKey(newLine);
       void import('@/services/printing/kitchenRoutingResolver')
         .then(({ resolveKitchenRouteForProduct }) =>
@@ -932,7 +953,8 @@ export const usePosStore = create<PosState>((set, get) => ({
           emitDomainInvalidation('sales', 'vaults', 'inventory', 'shifts', 'customers'),
         );
         void triggerBackgroundSync();
-        void get().loadCatalog({ silent: true });
+        // PERF-007: emitDomainInvalidation('customers') already triggers silent catalog refresh
+        // via subscribeDomainInvalidation below; avoid firing a 2nd concurrent pullFullPosCatalog.
         return {
           ok: true,
           message: response.message || 'تمت عملية البيع بنجاح',

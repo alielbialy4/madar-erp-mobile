@@ -1,13 +1,32 @@
 import i18n from '@/i18n';
-import ar from '@/i18n/locales/ar.json';
-import en from '@/i18n/locales/en.json';
-
-const enCatalog = en as Record<string, string>;
 
 let arabicToKey: Map<string, string> | null = null;
+let arCatalogCache: Record<string, string> | null = null;
+let enCatalogCache: Record<string, string> | null = null;
+
+function getArCatalog(): Record<string, string> {
+  if (!arCatalogCache) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    arCatalogCache = require('@/i18n/locales/ar.json') as Record<string, string>;
+  }
+  return arCatalogCache;
+}
+
+function getEnCatalog(): Record<string, string> {
+  if (!enCatalogCache) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    enCatalogCache = require('@/i18n/locales/en.json') as Record<string, string>;
+  }
+  return enCatalogCache;
+}
 
 function hasArabic(value: string): boolean {
   return /[\u0600-\u06FF]/.test(value);
+}
+
+/** True for strings that look like dotted/underscored i18n keys (e.g. `header.syncNow`). */
+function looksLikeI18nKey(value: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)+$/.test(value);
 }
 
 function normalizeArabicLabel(value: string): string {
@@ -22,7 +41,7 @@ function normalizeArabicLabel(value: string): string {
 }
 
 /** Higher is better — prefer real web keys with proper EN over mobile.scan / Arabic keys. */
-function scoreKey(key: string): number {
+function scoreKey(key: string, enCatalog: Record<string, string>): number {
   let score = 0;
   if (/^(nav|auth|header|dashboard|settings|common|labels|ui)\./.test(key)) score += 120;
   if (/^[A-Za-z]/.test(key) && !key.startsWith('mobile.')) score += 60;
@@ -40,6 +59,8 @@ function scoreKey(key: string): number {
 function buildArabicIndex(): Map<string, string> {
   const map = new Map<string, string>();
   const candidates = new Map<string, string[]>();
+  const arCatalog = getArCatalog();
+  const enCatalog = getEnCatalog();
 
   const add = (lookup: string, key: string) => {
     if (!lookup) return;
@@ -48,7 +69,7 @@ function buildArabicIndex(): Map<string, string> {
     candidates.set(lookup, list);
   };
 
-  for (const [key, value] of Object.entries(ar as Record<string, string>)) {
+  for (const [key, value] of Object.entries(arCatalog)) {
     if (typeof value !== 'string' || !value.trim()) continue;
     if (!hasArabic(value)) continue;
     add(value.trim(), key);
@@ -56,7 +77,7 @@ function buildArabicIndex(): Map<string, string> {
   }
 
   for (const [value, keys] of candidates) {
-    const ranked = [...keys].sort((a, b) => scoreKey(b) - scoreKey(a));
+    const ranked = [...keys].sort((a, b) => scoreKey(b, enCatalog) - scoreKey(a, enCatalog));
     map.set(value, ranked[0]!);
   }
   return map;
@@ -80,18 +101,31 @@ function keyWorksForLang(key: string): boolean {
   return true;
 }
 
-function resolveKey(input: string): string | null {
+function resolveKey(input: string, lang: string): string | null {
   const text = input.trim();
   if (!text) return null;
+
+  // PERF-005: In Arabic mode, NEVER construct the 11,695-key reverse Arabic index.
+  // Only direct i18n keys exist to translate in Arabic mode.
+  if (lang === 'ar') {
+    if (i18n.exists(text)) return text;
+    return null;
+  }
+
+  // Non-Arabic modes: direct i18n keys first; only build reverse Arabic index
+  // when the input actually contains Arabic characters to reverse-lookup.
+  if (i18n.exists(text) && keyWorksForLang(text)) {
+    return text;
+  }
+
+  if (!hasArabic(text)) {
+    return i18n.exists(text) ? text : null;
+  }
+
   if (!arabicToKey) arabicToKey = buildArabicIndex();
 
   const fromIndex =
     arabicToKey.get(text) ?? arabicToKey.get(normalizeArabicLabel(text)) ?? null;
-
-  // Arabic-as-key entries often still hold Arabic in EN/FR — don't prefer them blindly.
-  if (i18n.exists(text) && keyWorksForLang(text)) {
-    return text;
-  }
 
   if (fromIndex && keyWorksForLang(fromIndex)) {
     return fromIndex;
@@ -107,18 +141,32 @@ function resolveKey(input: string): string | null {
  * hardcoded Arabic that already exists in the shared locale dictionary.
  */
 export function tu(input: string, options?: Record<string, unknown>): string {
-  // Arabic source literals already contain exact punctuation/trailing spacing.
-  if (activeLang() === 'ar' && hasArabic(input) && (!options || Object.keys(options).length === 0)) {
-    return input;
+  if (!input) return input;
+  const lang = activeLang();
+  const hasOpts = Boolean(options && Object.keys(options).length > 0);
+
+  // PERF-005: O(1) fast path for Arabic literals, numbers, codes (e.g. "56", "BR-MAIN"),
+  // and punctuation — avoids regex/reverse-index stall completely in Arabic mode.
+  if (lang === 'ar' && !hasOpts) {
+    const trimmed = input.trim();
+    if (!trimmed || hasArabic(trimmed) || !looksLikeI18nKey(trimmed)) {
+      return input;
+    }
+  } else if (!hasOpts) {
+    // Even in EN/FR, pure numbers/punctuation/symbols need zero dictionary lookup.
+    if (!/[A-Za-z\u0600-\u06FF]/.test(input)) {
+      return input;
+    }
   }
+
   const lead = input.match(/^\s*/)?.[0] ?? '';
   const trail = input.match(/\s*$/)?.[0] ?? '';
-  const key = resolveKey(input);
+  const key = resolveKey(input, lang);
   if (!key) return input;
   let out = i18n.t(key, options);
   if (typeof out !== 'string') return String(out ?? input);
   // Last resort: if EN/FR still Arabic, keep looking via normalized reverse index only once.
-  if (activeLang() !== 'ar' && hasArabic(out) && hasArabic(input)) {
+  if (lang !== 'ar' && hasArabic(out) && hasArabic(input)) {
     if (!arabicToKey) arabicToKey = buildArabicIndex();
     const alt = arabicToKey.get(normalizeArabicLabel(input));
     if (alt && alt !== key && keyWorksForLang(alt)) {

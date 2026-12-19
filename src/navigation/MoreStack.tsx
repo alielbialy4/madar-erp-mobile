@@ -1,300 +1,164 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { MoreScreen } from '@/screens/settings/MoreScreen';
-import { CustomersScreen } from '@/screens/customers/CustomersScreen';
-import { CustomerDetailScreen } from '@/screens/customers/CustomerDetailScreen';
-import { RefundsScreen } from '@/screens/refunds/RefundsScreen';
-import { SalesByProductScreen } from '@/screens/sales/SalesByProductScreen';
-import { LayawayScreen } from '@/screens/sales/LayawayScreen';
-import { DiningScreen } from '@/screens/dining/DiningScreen';
-import { TableOrderScreen } from '@/screens/dining/TableOrderScreen';
-import { WaiterPosScreen } from '@/screens/dining/WaiterPosScreen';
-import { DiningHallFormScreen } from '@/screens/dining/DiningHallFormScreen';
-import { DiningTableFormScreen } from '@/screens/dining/DiningTableFormScreen';
-import { KitchenScreen } from '@/screens/kitchen/KitchenScreen';
-import { KitchenOrderScreen } from '@/screens/kitchen/KitchenOrderScreen';
-import { KitchenTicketPreviewScreen } from '@/screens/kitchen/KitchenTicketPreviewScreen';
-import { KitchenStationsListScreen } from '@/screens/kitchen/KitchenStationsListScreen';
-import { KitchenStationFormScreen } from '@/screens/kitchen/KitchenStationFormScreen';
-import { KitchenPrintJobsScreen } from '@/screens/kitchen/KitchenPrintJobsScreen';
-import { InventoryScreen } from '@/screens/inventory/InventoryScreen';
-import { InventoryProductsScreen } from '@/screens/inventory/InventoryProductsScreen';
-import { InventoryListScreen } from '@/screens/inventory/InventoryListScreen';
-import { WarehousesScreen } from '@/screens/inventory/WarehousesScreen';
-import { WarehouseDetailScreen } from '@/screens/inventory/WarehouseDetailScreen';
-import { WarehouseFormScreen } from '@/screens/inventory/WarehouseFormScreen';
-import { StockAdjustmentScreen } from '@/screens/inventory/StockAdjustmentScreen';
-import { StockAdjustmentsListScreen } from '@/screens/inventory/StockAdjustmentsListScreen';
-import { StockAdjustmentDetailScreen } from '@/screens/inventory/StockAdjustmentDetailScreen';
-import { StockTransferScreen } from '@/screens/inventory/StockTransferScreen';
-import { StockTransfersListScreen } from '@/screens/inventory/StockTransfersListScreen';
-import { StockTransferDetailScreen } from '@/screens/inventory/StockTransferDetailScreen';
-import { StockCountsListScreen } from '@/screens/inventory/StockCountsListScreen';
-import { StockCountCreateScreen } from '@/screens/inventory/StockCountCreateScreen';
-import { StockCountDetailScreen } from '@/screens/inventory/StockCountDetailScreen';
-import { ReorderRulesListScreen } from '@/screens/inventory/ReorderRulesListScreen';
-import { ReorderRuleFormScreen } from '@/screens/inventory/ReorderRuleFormScreen';
-import { RequisitionsListScreen } from '@/screens/inventory/RequisitionsListScreen';
-import { RequisitionCreateScreen } from '@/screens/inventory/RequisitionCreateScreen';
-import { RequisitionDetailScreen } from '@/screens/inventory/RequisitionDetailScreen';
-import { ProductionOrdersScreen } from '@/screens/inventory/ProductionOrdersScreen';
-import { OrderingIncomingScreen } from '@/screens/dining/OrderingIncomingScreen';
-import { OrderingSettingsScreen } from '@/screens/dining/OrderingSettingsScreen';
-import { StockBalanceDetailScreen } from '@/screens/inventory/StockBalanceDetailScreen';
-import { InventoryMovementDetailScreen } from '@/screens/inventory/InventoryMovementDetailScreen';
-import { PurchasesScreen } from '@/screens/purchases/PurchasesScreen';
-import { PurchaseDetailScreen } from '@/screens/purchases/PurchaseDetailScreen';
-import { EditPurchaseScreen } from '@/screens/purchases/EditPurchaseScreen';
-import { CreatePurchaseScreen } from '@/screens/purchases/CreatePurchaseScreen';
-import { CreatePurchaseReturnScreen } from '@/screens/purchases/CreatePurchaseReturnScreen';
-import { PurchaseReturnsListScreen } from '@/screens/purchases/PurchaseReturnsListScreen';
-import { PurchaseReturnDetailScreen } from '@/screens/purchases/PurchaseReturnDetailScreen';
-import { SuppliersScreen } from '@/screens/suppliers/SuppliersScreen';
-import { SupplierDetailScreen } from '@/screens/suppliers/SupplierDetailScreen';
-import { SupplierReportScreen } from '@/screens/suppliers/SupplierReportScreen';
-import { SupplierStatementScreen } from '@/screens/suppliers/SupplierStatementScreen';
-import { SupplierPaymentsScreen } from '@/screens/suppliers/SupplierPaymentsScreen';
-import { VaultsScreen } from '@/screens/vaults/VaultsScreen';
-import { VaultTransactionsScreen } from '@/screens/vaults/VaultTransactionsScreen';
-import { VaultTransactionDetailScreen } from '@/screens/vaults/VaultTransactionDetailScreen';
-import { ShiftScreen } from '@/screens/vaults/ShiftScreen';
-import { RegisterManagerDashboardScreen } from '@/screens/shifts/RegisterManagerDashboardScreen';
-import { RegisterReconciliationScreen } from '@/screens/shifts/RegisterReconciliationScreen';
-import { RegisterSessionDetailScreen } from '@/screens/shifts/RegisterSessionDetailScreen';
-import { IntelligenceScreen } from '@/screens/intelligence/IntelligenceScreen';
-import { IntelligenceTargetsScreen } from '@/screens/intelligence/IntelligenceTargetsScreen';
-import { SalesChannelsScreen } from '@/screens/settings/SalesChannelsScreen';
-import { ClientDiagnosticsScreen } from '@/screens/settings/ClientDiagnosticsScreen';
-import { ClientDiagnosticDetailScreen } from '@/screens/settings/ClientDiagnosticDetailScreen';
-import { ImportExportScreen } from '@/screens/settings/ImportExportScreen';
-import { AdminCommissionsScreen } from '@/screens/employees/AdminCommissionsScreen';
-import { StaffCommissionsScreen } from '@/screens/employees/StaffCommissionsScreen';
-import { ExpensesScreen } from '@/screens/expenses/ExpensesScreen';
-import { ExpenseCreateScreen } from '@/screens/expenses/ExpenseCreateScreen';
-import { ExpenseDetailScreen } from '@/screens/expenses/ExpenseDetailScreen';
-import { ExpenseCategoriesScreen } from '@/screens/expenses/ExpenseCategoriesScreen';
-import { RecurringExpensesScreen } from '@/screens/expenses/RecurringExpensesScreen';
-import { BudgetsScreen } from '@/screens/settings/BudgetsScreen';
-import { BudgetFormScreen } from '@/screens/settings/BudgetFormScreen';
-import { CouponsScreen } from '@/screens/coupons/CouponsScreen';
-import { CouponFormScreen } from '@/screens/coupons/CouponFormScreen';
-import { ReportsScreen } from '@/screens/reports/ReportsScreen';
-import { ReportViewerScreen } from '@/screens/reports/ReportViewerScreen';
-import { RecipeReportsScreen } from '@/screens/reports/RecipeReportsScreen';
-import { RawMaterialsReportScreen } from '@/screens/reports/tabbed/RawMaterialsReportScreen';
-import { LegacyReportsScreen } from '@/screens/reports/LegacyReportsScreen';
-import { NotificationsScreen } from '@/screens/notifications/NotificationsScreen';
-import { SettingsScreen } from '@/screens/settings/SettingsScreen';
-import { ProfileScreen } from '@/screens/settings/ProfileScreen';
-import { DeliveryScreen } from '@/screens/delivery/DeliveryScreen';
-import { DeliveryDetailScreen } from '@/screens/delivery/DeliveryDetailScreen';
-import { DriversListScreen } from '@/screens/delivery/DriversListScreen';
-import { DriverFormScreen } from '@/screens/delivery/DriverFormScreen';
-import { DeliveryZonesListScreen } from '@/screens/delivery/DeliveryZonesListScreen';
-import { DeliveryZoneFormScreen } from '@/screens/delivery/DeliveryZoneFormScreen';
-import { DriverSettlementsScreen } from '@/screens/delivery/DriverSettlementsScreen';
-import { DeliveryFinanceDashboardScreen } from '@/screens/delivery/DeliveryFinanceDashboardScreen';
-import { DeliveryFinanceLiabilitiesScreen } from '@/screens/delivery/DeliveryFinanceLiabilitiesScreen';
-import { DeliveryFinanceSettlementsScreen } from '@/screens/delivery/DeliveryFinanceSettlementsScreen';
-import { DeliveryFinanceAlertsScreen } from '@/screens/delivery/DeliveryFinanceAlertsScreen';
-import { DeliveryFinanceDriverDetailScreen } from '@/screens/delivery/DeliveryFinanceDriverDetailScreen';
-import { PromotionsScreen } from '@/screens/settings/PromotionsScreen';
-import { PromotionFormScreen } from '@/screens/settings/PromotionFormScreen';
-import { GiftCardsScreen } from '@/screens/settings/GiftCardsScreen';
-import { GiftCardDetailScreen } from '@/screens/settings/GiftCardDetailScreen';
-import { UsersScreen } from '@/screens/settings/UsersScreen';
-import { UserFormScreen } from '@/screens/settings/UserFormScreen';
-import { RolesScreen } from '@/screens/settings/RolesScreen';
-import { EmployeesScreen } from '@/screens/employees/EmployeesScreen';
-import { EmployeeFormScreen } from '@/screens/employees/EmployeeFormScreen';
-import { AttendanceTodayScreen } from '@/screens/employees/AttendanceTodayScreen';
-import { AttendanceRecordsScreen } from '@/screens/employees/AttendanceRecordsScreen';
-import { PayrollAdjustmentsScreen } from '@/screens/employees/PayrollAdjustmentsScreen';
-import { PayrollRunsScreen } from '@/screens/employees/PayrollRunsScreen';
-import { PayrollRunDetailScreen } from '@/screens/employees/PayrollRunDetailScreen';
-import { PaymentsLedgerScreen } from '@/screens/settings/PaymentsLedgerScreen';
-import { FinancialAccountsScreen } from '@/screens/settings/FinancialAccountsScreen';
-import { FinancialAccountDetailScreen } from '@/screens/settings/FinancialAccountDetailScreen';
-import { BranchesListScreen } from '@/screens/settings/BranchesListScreen';
-import { BranchDetailScreen } from '@/screens/settings/BranchDetailScreen';
-import { BranchFormScreen } from '@/screens/settings/branches/BranchFormScreen';
-import { BranchSettingsScreen } from '@/screens/settings/branches/BranchSettingsScreen';
-import { BranchPosSettingsScreen } from '@/screens/settings/branches/BranchPosSettingsScreen';
-import { BranchRegistersScreen } from '@/screens/settings/branches/BranchRegistersScreen';
-import { BranchMultiRegisterUpgradeScreen } from '@/screens/settings/branches/BranchMultiRegisterUpgradeScreen';
-import { BranchMultiRegisterCutoverScreen } from '@/screens/settings/branches/BranchMultiRegisterCutoverScreen';
-import { BranchPrintHubScreen } from '@/screens/settings/branches/BranchPrintHubScreen';
-import { BranchPrintSettingsScreen } from '@/screens/settings/branches/BranchPrintSettingsScreen';
-import { BranchKitchenPrintersScreen } from '@/screens/settings/branches/BranchKitchenPrintersScreen';
-import { BranchKitchenRoutingScreen } from '@/screens/settings/branches/BranchKitchenRoutingScreen';
-import { TenantSettingsScreen } from '@/screens/settings/TenantSettingsScreen';
-import { LegalSupportScreen } from '@/screens/settings/LegalSupportScreen';
-import { ActivityLogsScreen } from '@/screens/settings/ActivityLogsScreen';
-import { ActivityLogDetailScreen } from '@/screens/settings/ActivityLogDetailScreen';
-import { BackupInfoScreen } from '@/screens/settings/BackupInfoScreen';
-import { SyncStatusScreen } from '@/screens/settings/SyncStatusScreen';
-import { PrinterProfilesScreen } from '@/screens/settings/PrinterProfilesScreen';
-import { PrinterProfileFormScreen } from '@/screens/settings/PrinterProfileFormScreen';
-import { PrinterDiagnosticsScreen } from '@/screens/settings/PrinterDiagnosticsScreen';
-import { PrintQueueScreen } from '@/screens/settings/PrintQueueScreen';
-import { KitchenRoutingScreen } from '@/screens/settings/KitchenRoutingScreen';
-import { KitchenRoutingFormScreen } from '@/screens/settings/KitchenRoutingFormScreen';
-import { BarcodePrintInfoScreen } from '@/screens/products/BarcodePrintInfoScreen';
 import type { MoreStackParamList } from '@/types/navigation';
 import { rtlStackScreenOptions } from './rtlScreenOptions';
 import { GuardedParityModuleScreen, guardMoreScreen } from './moreStackGuards';
 
+// PERF-004 / PERF-006: All 140+ MoreStack screens load lazily via getComponent +
+// Metro inlineRequires, and guardMoreScreen caches wrapped components by route name
+// so navigator re-renders never trigger screen unmounts.
 const Stack = createNativeStackNavigator<MoreStackParamList>();
 
 export function MoreStack() {
   return (
     <Stack.Navigator screenOptions={rtlStackScreenOptions}>
-      <Stack.Screen name="MoreHome" component={MoreScreen} />
-      <Stack.Screen name="Customers" component={CustomersScreen} />
-      <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
-      <Stack.Screen name="Refunds" component={RefundsScreen} />
-      <Stack.Screen name="SalesByProduct" component={SalesByProductScreen} />
-      <Stack.Screen name="Layaway" component={LayawayScreen} />
-      <Stack.Screen name="Dining" component={guardMoreScreen('Dining', DiningScreen)} />
-      <Stack.Screen name="DiningTableOrder" component={guardMoreScreen('DiningTableOrder', TableOrderScreen)} />
-      <Stack.Screen name="WaiterPos" component={guardMoreScreen('WaiterPos', WaiterPosScreen)} />
-      <Stack.Screen name="DiningHallForm" component={guardMoreScreen('DiningHallForm', DiningHallFormScreen)} />
-      <Stack.Screen name="DiningTableForm" component={guardMoreScreen('DiningTableForm', DiningTableFormScreen)} />
-      <Stack.Screen name="Kitchen" component={guardMoreScreen('Kitchen', KitchenScreen)} />
-      <Stack.Screen name="KitchenOrder" component={guardMoreScreen('KitchenOrder', KitchenOrderScreen)} />
-      <Stack.Screen name="KitchenTicketPreview" component={guardMoreScreen('KitchenTicketPreview', KitchenTicketPreviewScreen)} />
-      <Stack.Screen name="KitchenStationsList" component={guardMoreScreen('KitchenStationsList', KitchenStationsListScreen)} />
-      <Stack.Screen name="KitchenStationForm" component={guardMoreScreen('KitchenStationForm', KitchenStationFormScreen)} />
-      <Stack.Screen name="KitchenPrintJobs" component={guardMoreScreen('KitchenPrintJobs', KitchenPrintJobsScreen)} />
-      <Stack.Screen name="Inventory" component={InventoryScreen} />
-      <Stack.Screen name="InventoryProducts" component={InventoryProductsScreen} />
-      <Stack.Screen name="InventoryList" component={InventoryListScreen} />
-      <Stack.Screen name="StockBalanceDetail" component={StockBalanceDetailScreen} />
-      <Stack.Screen name="InventoryMovementDetail" component={InventoryMovementDetailScreen} />
-      <Stack.Screen name="StockAdjustmentsList" component={StockAdjustmentsListScreen} />
-      <Stack.Screen name="StockAdjustmentDetail" component={StockAdjustmentDetailScreen} />
-      <Stack.Screen name="StockAdjustment" component={StockAdjustmentScreen} />
-      <Stack.Screen name="StockTransfersList" component={StockTransfersListScreen} />
-      <Stack.Screen name="StockTransferDetail" component={StockTransferDetailScreen} />
-      <Stack.Screen name="StockTransfer" component={StockTransferScreen} />
-      <Stack.Screen name="StockCountsList" component={StockCountsListScreen} />
-      <Stack.Screen name="StockCountCreate" component={StockCountCreateScreen} />
-      <Stack.Screen name="StockCountDetail" component={StockCountDetailScreen} />
-      <Stack.Screen name="ReorderRulesList" component={ReorderRulesListScreen} />
-      <Stack.Screen name="ReorderRuleForm" component={ReorderRuleFormScreen} />
-      <Stack.Screen name="RequisitionsList" component={RequisitionsListScreen} />
-      <Stack.Screen name="RequisitionCreate" component={RequisitionCreateScreen} />
-      <Stack.Screen name="RequisitionDetail" component={RequisitionDetailScreen} />
-      <Stack.Screen name="ProductionOrders" component={ProductionOrdersScreen} />
-      <Stack.Screen name="OrderingIncoming" component={OrderingIncomingScreen} />
-      <Stack.Screen name="OrderingSettings" component={OrderingSettingsScreen} />
-      <Stack.Screen name="Warehouses" component={WarehousesScreen} />
-      <Stack.Screen name="WarehouseDetail" component={WarehouseDetailScreen} />
-      <Stack.Screen name="WarehouseForm" component={WarehouseFormScreen} />
-      <Stack.Screen name="Purchases" component={PurchasesScreen} />
-      <Stack.Screen name="PurchaseDetail" component={PurchaseDetailScreen} />
-      <Stack.Screen name="EditPurchase" component={EditPurchaseScreen} />
-      <Stack.Screen name="CreatePurchase" component={CreatePurchaseScreen} />
-      <Stack.Screen name="PurchaseReturnsList" component={PurchaseReturnsListScreen} />
-      <Stack.Screen name="PurchaseReturnDetail" component={PurchaseReturnDetailScreen} />
-      <Stack.Screen name="CreatePurchaseReturn" component={CreatePurchaseReturnScreen} />
-      <Stack.Screen name="Suppliers" component={SuppliersScreen} />
-      <Stack.Screen name="SupplierDetail" component={SupplierDetailScreen} />
-      <Stack.Screen name="SupplierReport" component={SupplierReportScreen} />
-      <Stack.Screen name="SupplierStatement" component={SupplierStatementScreen} />
-      <Stack.Screen name="SupplierPayments" component={SupplierPaymentsScreen} />
-      <Stack.Screen name="Vaults" component={VaultsScreen} />
-      <Stack.Screen name="VaultTransactions" component={VaultTransactionsScreen} />
-      <Stack.Screen name="VaultTransactionDetail" component={VaultTransactionDetailScreen} />
-      <Stack.Screen name="ShiftManagement" component={ShiftScreen} />
-      <Stack.Screen name="RegisterManagerDashboard" component={RegisterManagerDashboardScreen} />
-      <Stack.Screen name="RegisterReconciliation" component={RegisterReconciliationScreen} />
-      <Stack.Screen name="RegisterSessionDetail" component={RegisterSessionDetailScreen} />
-      <Stack.Screen name="Intelligence" component={IntelligenceScreen} />
-      <Stack.Screen name="IntelligenceTargets" component={IntelligenceTargetsScreen} />
-      <Stack.Screen name="SalesChannels" component={SalesChannelsScreen} />
-      <Stack.Screen name="ClientDiagnostics" component={ClientDiagnosticsScreen} />
-      <Stack.Screen name="ClientDiagnosticDetail" component={ClientDiagnosticDetailScreen} />
-      <Stack.Screen name="ImportExport" component={ImportExportScreen} />
-      <Stack.Screen name="AdminCommissions" component={AdminCommissionsScreen} />
-      <Stack.Screen name="StaffCommissions" component={StaffCommissionsScreen} />
-      <Stack.Screen name="Expenses" component={ExpensesScreen} />
-      <Stack.Screen name="ExpenseCreate" component={ExpenseCreateScreen} />
-      <Stack.Screen name="ExpenseDetail" component={ExpenseDetailScreen} />
-      <Stack.Screen name="ExpenseCategories" component={ExpenseCategoriesScreen} />
-      <Stack.Screen name="RecurringExpenses" component={RecurringExpensesScreen} />
-      <Stack.Screen name="Budgets" component={BudgetsScreen} />
-      <Stack.Screen name="BudgetForm" component={BudgetFormScreen} />
-      <Stack.Screen name="Coupons" component={CouponsScreen} />
-      <Stack.Screen name="CouponForm" component={CouponFormScreen} />
-      <Stack.Screen name="Delivery" component={DeliveryScreen} />
-      <Stack.Screen name="DeliveryDetail" component={DeliveryDetailScreen} />
-      <Stack.Screen name="DriversList" component={DriversListScreen} />
-      <Stack.Screen name="DriverForm" component={DriverFormScreen} />
-      <Stack.Screen name="DeliveryZonesList" component={DeliveryZonesListScreen} />
-      <Stack.Screen name="DeliveryZoneForm" component={DeliveryZoneFormScreen} />
-      <Stack.Screen name="DriverSettlements" component={DriverSettlementsScreen} />
-      <Stack.Screen name="DeliveryFinanceDashboard" component={DeliveryFinanceDashboardScreen} />
-      <Stack.Screen name="DeliveryFinanceLiabilities" component={DeliveryFinanceLiabilitiesScreen} />
-      <Stack.Screen name="DeliveryFinanceSettlements" component={DeliveryFinanceSettlementsScreen} />
-      <Stack.Screen name="DeliveryFinanceAlerts" component={DeliveryFinanceAlertsScreen} />
-      <Stack.Screen name="DeliveryFinanceDriverDetail" component={DeliveryFinanceDriverDetailScreen} />
-      <Stack.Screen name="Promotions" component={PromotionsScreen} />
-      <Stack.Screen name="PromotionForm" component={PromotionFormScreen} />
-      <Stack.Screen name="GiftCards" component={GiftCardsScreen} />
-      <Stack.Screen name="GiftCardDetail" component={GiftCardDetailScreen} />
-      <Stack.Screen name="Users" component={UsersScreen} />
-      <Stack.Screen name="UserForm" component={UserFormScreen} />
-      <Stack.Screen name="Roles" component={RolesScreen} />
-      <Stack.Screen name="Employees" component={EmployeesScreen} />
-      <Stack.Screen name="EmployeeForm" component={EmployeeFormScreen} />
-      <Stack.Screen name="AttendanceToday" component={AttendanceTodayScreen} />
-      <Stack.Screen name="AttendanceRecords" component={AttendanceRecordsScreen} />
-      <Stack.Screen name="PayrollAdjustments" component={PayrollAdjustmentsScreen} />
-      <Stack.Screen name="PayrollRuns" component={PayrollRunsScreen} />
-      <Stack.Screen name="PayrollRunDetail" component={PayrollRunDetailScreen} />
-      <Stack.Screen name="PaymentsLedger" component={PaymentsLedgerScreen} />
-      <Stack.Screen name="FinancialAccounts" component={FinancialAccountsScreen} />
-      <Stack.Screen name="FinancialAccountDetail" component={FinancialAccountDetailScreen} />
-      <Stack.Screen name="BranchesList" component={guardMoreScreen('BranchesList', BranchesListScreen)} />
-      <Stack.Screen name="BranchDetail" component={guardMoreScreen('BranchDetail', BranchDetailScreen)} />
-      <Stack.Screen name="BranchForm" component={guardMoreScreen('BranchForm', BranchFormScreen)} />
-      <Stack.Screen name="BranchSettings" component={guardMoreScreen('BranchSettings', BranchSettingsScreen)} />
-      <Stack.Screen name="BranchPosSettings" component={guardMoreScreen('BranchPosSettings', BranchPosSettingsScreen)} />
-      <Stack.Screen name="BranchRegisters" component={guardMoreScreen('BranchRegisters', BranchRegistersScreen)} />
+      <Stack.Screen name="MoreHome" getComponent={() => require('@/screens/settings/MoreScreen').MoreScreen} />
+      <Stack.Screen name="Customers" getComponent={() => require('@/screens/customers/CustomersScreen').CustomersScreen} />
+      <Stack.Screen name="CustomerDetail" getComponent={() => require('@/screens/customers/CustomerDetailScreen').CustomerDetailScreen} />
+      <Stack.Screen name="Refunds" getComponent={() => require('@/screens/refunds/RefundsScreen').RefundsScreen} />
+      <Stack.Screen name="SalesByProduct" getComponent={() => require('@/screens/sales/SalesByProductScreen').SalesByProductScreen} />
+      <Stack.Screen name="Layaway" getComponent={() => require('@/screens/sales/LayawayScreen').LayawayScreen} />
+      <Stack.Screen name="Dining" getComponent={() => guardMoreScreen('Dining', require('@/screens/dining/DiningScreen').DiningScreen)} />
+      <Stack.Screen name="DiningTableOrder" getComponent={() => guardMoreScreen('DiningTableOrder', require('@/screens/dining/TableOrderScreen').TableOrderScreen)} />
+      <Stack.Screen name="WaiterPos" getComponent={() => guardMoreScreen('WaiterPos', require('@/screens/dining/WaiterPosScreen').WaiterPosScreen)} />
+      <Stack.Screen name="DiningHallForm" getComponent={() => guardMoreScreen('DiningHallForm', require('@/screens/dining/DiningHallFormScreen').DiningHallFormScreen)} />
+      <Stack.Screen name="DiningTableForm" getComponent={() => guardMoreScreen('DiningTableForm', require('@/screens/dining/DiningTableFormScreen').DiningTableFormScreen)} />
+      <Stack.Screen name="Kitchen" getComponent={() => guardMoreScreen('Kitchen', require('@/screens/kitchen/KitchenScreen').KitchenScreen)} />
+      <Stack.Screen name="KitchenOrder" getComponent={() => guardMoreScreen('KitchenOrder', require('@/screens/kitchen/KitchenOrderScreen').KitchenOrderScreen)} />
+      <Stack.Screen name="KitchenTicketPreview" getComponent={() => guardMoreScreen('KitchenTicketPreview', require('@/screens/kitchen/KitchenTicketPreviewScreen').KitchenTicketPreviewScreen)} />
+      <Stack.Screen name="KitchenStationsList" getComponent={() => guardMoreScreen('KitchenStationsList', require('@/screens/kitchen/KitchenStationsListScreen').KitchenStationsListScreen)} />
+      <Stack.Screen name="KitchenStationForm" getComponent={() => guardMoreScreen('KitchenStationForm', require('@/screens/kitchen/KitchenStationFormScreen').KitchenStationFormScreen)} />
+      <Stack.Screen name="KitchenPrintJobs" getComponent={() => guardMoreScreen('KitchenPrintJobs', require('@/screens/kitchen/KitchenPrintJobsScreen').KitchenPrintJobsScreen)} />
+      <Stack.Screen name="Inventory" getComponent={() => require('@/screens/inventory/InventoryScreen').InventoryScreen} />
+      <Stack.Screen name="InventoryProducts" getComponent={() => require('@/screens/inventory/InventoryProductsScreen').InventoryProductsScreen} />
+      <Stack.Screen name="InventoryList" getComponent={() => require('@/screens/inventory/InventoryListScreen').InventoryListScreen} />
+      <Stack.Screen name="StockBalanceDetail" getComponent={() => require('@/screens/inventory/StockBalanceDetailScreen').StockBalanceDetailScreen} />
+      <Stack.Screen name="InventoryMovementDetail" getComponent={() => require('@/screens/inventory/InventoryMovementDetailScreen').InventoryMovementDetailScreen} />
+      <Stack.Screen name="StockAdjustmentsList" getComponent={() => require('@/screens/inventory/StockAdjustmentsListScreen').StockAdjustmentsListScreen} />
+      <Stack.Screen name="StockAdjustmentDetail" getComponent={() => require('@/screens/inventory/StockAdjustmentDetailScreen').StockAdjustmentDetailScreen} />
+      <Stack.Screen name="StockAdjustment" getComponent={() => require('@/screens/inventory/StockAdjustmentScreen').StockAdjustmentScreen} />
+      <Stack.Screen name="StockTransfersList" getComponent={() => require('@/screens/inventory/StockTransfersListScreen').StockTransfersListScreen} />
+      <Stack.Screen name="StockTransferDetail" getComponent={() => require('@/screens/inventory/StockTransferDetailScreen').StockTransferDetailScreen} />
+      <Stack.Screen name="StockTransfer" getComponent={() => require('@/screens/inventory/StockTransferScreen').StockTransferScreen} />
+      <Stack.Screen name="StockCountsList" getComponent={() => require('@/screens/inventory/StockCountsListScreen').StockCountsListScreen} />
+      <Stack.Screen name="StockCountCreate" getComponent={() => require('@/screens/inventory/StockCountCreateScreen').StockCountCreateScreen} />
+      <Stack.Screen name="StockCountDetail" getComponent={() => require('@/screens/inventory/StockCountDetailScreen').StockCountDetailScreen} />
+      <Stack.Screen name="ReorderRulesList" getComponent={() => require('@/screens/inventory/ReorderRulesListScreen').ReorderRulesListScreen} />
+      <Stack.Screen name="ReorderRuleForm" getComponent={() => require('@/screens/inventory/ReorderRuleFormScreen').ReorderRuleFormScreen} />
+      <Stack.Screen name="RequisitionsList" getComponent={() => require('@/screens/inventory/RequisitionsListScreen').RequisitionsListScreen} />
+      <Stack.Screen name="RequisitionCreate" getComponent={() => require('@/screens/inventory/RequisitionCreateScreen').RequisitionCreateScreen} />
+      <Stack.Screen name="RequisitionDetail" getComponent={() => require('@/screens/inventory/RequisitionDetailScreen').RequisitionDetailScreen} />
+      <Stack.Screen name="ProductionOrders" getComponent={() => require('@/screens/inventory/ProductionOrdersScreen').ProductionOrdersScreen} />
+      <Stack.Screen name="OrderingIncoming" getComponent={() => require('@/screens/dining/OrderingIncomingScreen').OrderingIncomingScreen} />
+      <Stack.Screen name="OrderingSettings" getComponent={() => require('@/screens/dining/OrderingSettingsScreen').OrderingSettingsScreen} />
+      <Stack.Screen name="Warehouses" getComponent={() => require('@/screens/inventory/WarehousesScreen').WarehousesScreen} />
+      <Stack.Screen name="WarehouseDetail" getComponent={() => require('@/screens/inventory/WarehouseDetailScreen').WarehouseDetailScreen} />
+      <Stack.Screen name="WarehouseForm" getComponent={() => require('@/screens/inventory/WarehouseFormScreen').WarehouseFormScreen} />
+      <Stack.Screen name="Purchases" getComponent={() => require('@/screens/purchases/PurchasesScreen').PurchasesScreen} />
+      <Stack.Screen name="PurchaseDetail" getComponent={() => require('@/screens/purchases/PurchaseDetailScreen').PurchaseDetailScreen} />
+      <Stack.Screen name="EditPurchase" getComponent={() => require('@/screens/purchases/EditPurchaseScreen').EditPurchaseScreen} />
+      <Stack.Screen name="CreatePurchase" getComponent={() => require('@/screens/purchases/CreatePurchaseScreen').CreatePurchaseScreen} />
+      <Stack.Screen name="PurchaseReturnsList" getComponent={() => require('@/screens/purchases/PurchaseReturnsListScreen').PurchaseReturnsListScreen} />
+      <Stack.Screen name="PurchaseReturnDetail" getComponent={() => require('@/screens/purchases/PurchaseReturnDetailScreen').PurchaseReturnDetailScreen} />
+      <Stack.Screen name="CreatePurchaseReturn" getComponent={() => require('@/screens/purchases/CreatePurchaseReturnScreen').CreatePurchaseReturnScreen} />
+      <Stack.Screen name="Suppliers" getComponent={() => require('@/screens/suppliers/SuppliersScreen').SuppliersScreen} />
+      <Stack.Screen name="SupplierDetail" getComponent={() => require('@/screens/suppliers/SupplierDetailScreen').SupplierDetailScreen} />
+      <Stack.Screen name="SupplierReport" getComponent={() => require('@/screens/suppliers/SupplierReportScreen').SupplierReportScreen} />
+      <Stack.Screen name="SupplierStatement" getComponent={() => require('@/screens/suppliers/SupplierStatementScreen').SupplierStatementScreen} />
+      <Stack.Screen name="SupplierPayments" getComponent={() => require('@/screens/suppliers/SupplierPaymentsScreen').SupplierPaymentsScreen} />
+      <Stack.Screen name="Vaults" getComponent={() => require('@/screens/vaults/VaultsScreen').VaultsScreen} />
+      <Stack.Screen name="VaultTransactions" getComponent={() => require('@/screens/vaults/VaultTransactionsScreen').VaultTransactionsScreen} />
+      <Stack.Screen name="VaultTransactionDetail" getComponent={() => require('@/screens/vaults/VaultTransactionDetailScreen').VaultTransactionDetailScreen} />
+      <Stack.Screen name="ShiftManagement" getComponent={() => require('@/screens/vaults/ShiftScreen').ShiftScreen} />
+      <Stack.Screen name="RegisterManagerDashboard" getComponent={() => require('@/screens/shifts/RegisterManagerDashboardScreen').RegisterManagerDashboardScreen} />
+      <Stack.Screen name="RegisterReconciliation" getComponent={() => require('@/screens/shifts/RegisterReconciliationScreen').RegisterReconciliationScreen} />
+      <Stack.Screen name="RegisterSessionDetail" getComponent={() => require('@/screens/shifts/RegisterSessionDetailScreen').RegisterSessionDetailScreen} />
+      <Stack.Screen name="Intelligence" getComponent={() => require('@/screens/intelligence/IntelligenceScreen').IntelligenceScreen} />
+      <Stack.Screen name="IntelligenceTargets" getComponent={() => require('@/screens/intelligence/IntelligenceTargetsScreen').IntelligenceTargetsScreen} />
+      <Stack.Screen name="SalesChannels" getComponent={() => require('@/screens/settings/SalesChannelsScreen').SalesChannelsScreen} />
+      <Stack.Screen name="ClientDiagnostics" getComponent={() => require('@/screens/settings/ClientDiagnosticsScreen').ClientDiagnosticsScreen} />
+      <Stack.Screen name="ClientDiagnosticDetail" getComponent={() => require('@/screens/settings/ClientDiagnosticDetailScreen').ClientDiagnosticDetailScreen} />
+      <Stack.Screen name="ImportExport" getComponent={() => require('@/screens/settings/ImportExportScreen').ImportExportScreen} />
+      <Stack.Screen name="AdminCommissions" getComponent={() => require('@/screens/employees/AdminCommissionsScreen').AdminCommissionsScreen} />
+      <Stack.Screen name="StaffCommissions" getComponent={() => require('@/screens/employees/StaffCommissionsScreen').StaffCommissionsScreen} />
+      <Stack.Screen name="Expenses" getComponent={() => require('@/screens/expenses/ExpensesScreen').ExpensesScreen} />
+      <Stack.Screen name="ExpenseCreate" getComponent={() => require('@/screens/expenses/ExpenseCreateScreen').ExpenseCreateScreen} />
+      <Stack.Screen name="ExpenseDetail" getComponent={() => require('@/screens/expenses/ExpenseDetailScreen').ExpenseDetailScreen} />
+      <Stack.Screen name="ExpenseCategories" getComponent={() => require('@/screens/expenses/ExpenseCategoriesScreen').ExpenseCategoriesScreen} />
+      <Stack.Screen name="RecurringExpenses" getComponent={() => require('@/screens/expenses/RecurringExpensesScreen').RecurringExpensesScreen} />
+      <Stack.Screen name="Budgets" getComponent={() => require('@/screens/settings/BudgetsScreen').BudgetsScreen} />
+      <Stack.Screen name="BudgetForm" getComponent={() => require('@/screens/settings/BudgetFormScreen').BudgetFormScreen} />
+      <Stack.Screen name="Coupons" getComponent={() => require('@/screens/coupons/CouponsScreen').CouponsScreen} />
+      <Stack.Screen name="CouponForm" getComponent={() => require('@/screens/coupons/CouponFormScreen').CouponFormScreen} />
+      <Stack.Screen name="Delivery" getComponent={() => require('@/screens/delivery/DeliveryScreen').DeliveryScreen} />
+      <Stack.Screen name="DeliveryDetail" getComponent={() => require('@/screens/delivery/DeliveryDetailScreen').DeliveryDetailScreen} />
+      <Stack.Screen name="DriversList" getComponent={() => require('@/screens/delivery/DriversListScreen').DriversListScreen} />
+      <Stack.Screen name="DriverForm" getComponent={() => require('@/screens/delivery/DriverFormScreen').DriverFormScreen} />
+      <Stack.Screen name="DeliveryZonesList" getComponent={() => require('@/screens/delivery/DeliveryZonesListScreen').DeliveryZonesListScreen} />
+      <Stack.Screen name="DeliveryZoneForm" getComponent={() => require('@/screens/delivery/DeliveryZoneFormScreen').DeliveryZoneFormScreen} />
+      <Stack.Screen name="DriverSettlements" getComponent={() => require('@/screens/delivery/DriverSettlementsScreen').DriverSettlementsScreen} />
+      <Stack.Screen name="DeliveryFinanceDashboard" getComponent={() => require('@/screens/delivery/DeliveryFinanceDashboardScreen').DeliveryFinanceDashboardScreen} />
+      <Stack.Screen name="DeliveryFinanceLiabilities" getComponent={() => require('@/screens/delivery/DeliveryFinanceLiabilitiesScreen').DeliveryFinanceLiabilitiesScreen} />
+      <Stack.Screen name="DeliveryFinanceSettlements" getComponent={() => require('@/screens/delivery/DeliveryFinanceSettlementsScreen').DeliveryFinanceSettlementsScreen} />
+      <Stack.Screen name="DeliveryFinanceAlerts" getComponent={() => require('@/screens/delivery/DeliveryFinanceAlertsScreen').DeliveryFinanceAlertsScreen} />
+      <Stack.Screen name="DeliveryFinanceDriverDetail" getComponent={() => require('@/screens/delivery/DeliveryFinanceDriverDetailScreen').DeliveryFinanceDriverDetailScreen} />
+      <Stack.Screen name="Promotions" getComponent={() => require('@/screens/settings/PromotionsScreen').PromotionsScreen} />
+      <Stack.Screen name="PromotionForm" getComponent={() => require('@/screens/settings/PromotionFormScreen').PromotionFormScreen} />
+      <Stack.Screen name="GiftCards" getComponent={() => require('@/screens/settings/GiftCardsScreen').GiftCardsScreen} />
+      <Stack.Screen name="GiftCardDetail" getComponent={() => require('@/screens/settings/GiftCardDetailScreen').GiftCardDetailScreen} />
+      <Stack.Screen name="Users" getComponent={() => require('@/screens/settings/UsersScreen').UsersScreen} />
+      <Stack.Screen name="UserForm" getComponent={() => require('@/screens/settings/UserFormScreen').UserFormScreen} />
+      <Stack.Screen name="Roles" getComponent={() => require('@/screens/settings/RolesScreen').RolesScreen} />
+      <Stack.Screen name="Employees" getComponent={() => require('@/screens/employees/EmployeesScreen').EmployeesScreen} />
+      <Stack.Screen name="EmployeeForm" getComponent={() => require('@/screens/employees/EmployeeFormScreen').EmployeeFormScreen} />
+      <Stack.Screen name="AttendanceToday" getComponent={() => require('@/screens/employees/AttendanceTodayScreen').AttendanceTodayScreen} />
+      <Stack.Screen name="AttendanceRecords" getComponent={() => require('@/screens/employees/AttendanceRecordsScreen').AttendanceRecordsScreen} />
+      <Stack.Screen name="PayrollAdjustments" getComponent={() => require('@/screens/employees/PayrollAdjustmentsScreen').PayrollAdjustmentsScreen} />
+      <Stack.Screen name="PayrollRuns" getComponent={() => require('@/screens/employees/PayrollRunsScreen').PayrollRunsScreen} />
+      <Stack.Screen name="PayrollRunDetail" getComponent={() => require('@/screens/employees/PayrollRunDetailScreen').PayrollRunDetailScreen} />
+      <Stack.Screen name="PaymentsLedger" getComponent={() => require('@/screens/settings/PaymentsLedgerScreen').PaymentsLedgerScreen} />
+      <Stack.Screen name="FinancialAccounts" getComponent={() => require('@/screens/settings/FinancialAccountsScreen').FinancialAccountsScreen} />
+      <Stack.Screen name="FinancialAccountDetail" getComponent={() => require('@/screens/settings/FinancialAccountDetailScreen').FinancialAccountDetailScreen} />
+      <Stack.Screen name="BranchesList" getComponent={() => guardMoreScreen('BranchesList', require('@/screens/settings/BranchesListScreen').BranchesListScreen)} />
+      <Stack.Screen name="BranchDetail" getComponent={() => guardMoreScreen('BranchDetail', require('@/screens/settings/BranchDetailScreen').BranchDetailScreen)} />
+      <Stack.Screen name="BranchForm" getComponent={() => guardMoreScreen('BranchForm', require('@/screens/settings/branches/BranchFormScreen').BranchFormScreen)} />
+      <Stack.Screen name="BranchSettings" getComponent={() => guardMoreScreen('BranchSettings', require('@/screens/settings/branches/BranchSettingsScreen').BranchSettingsScreen)} />
+      <Stack.Screen name="BranchPosSettings" getComponent={() => guardMoreScreen('BranchPosSettings', require('@/screens/settings/branches/BranchPosSettingsScreen').BranchPosSettingsScreen)} />
+      <Stack.Screen name="BranchRegisters" getComponent={() => guardMoreScreen('BranchRegisters', require('@/screens/settings/branches/BranchRegistersScreen').BranchRegistersScreen)} />
       <Stack.Screen
         name="BranchMultiRegisterUpgrade"
-        component={guardMoreScreen('BranchMultiRegisterUpgrade', BranchMultiRegisterUpgradeScreen)}
+        getComponent={() => guardMoreScreen('BranchMultiRegisterUpgrade', require('@/screens/settings/branches/BranchMultiRegisterUpgradeScreen').BranchMultiRegisterUpgradeScreen)}
       />
       <Stack.Screen
         name="BranchMultiRegisterCutover"
-        component={guardMoreScreen('BranchMultiRegisterCutover', BranchMultiRegisterCutoverScreen)}
+        getComponent={() => guardMoreScreen('BranchMultiRegisterCutover', require('@/screens/settings/branches/BranchMultiRegisterCutoverScreen').BranchMultiRegisterCutoverScreen)}
       />
-      <Stack.Screen name="BranchPrintHub" component={guardMoreScreen('BranchPrintHub', BranchPrintHubScreen)} />
-      <Stack.Screen name="BranchPrintSettings" component={guardMoreScreen('BranchPrintSettings', BranchPrintSettingsScreen)} />
-      <Stack.Screen name="BranchKitchenPrinters" component={guardMoreScreen('BranchKitchenPrinters', BranchKitchenPrintersScreen)} />
-      <Stack.Screen name="BranchKitchenRouting" component={guardMoreScreen('BranchKitchenRouting', BranchKitchenRoutingScreen)} />
-      <Stack.Screen name="TenantSettings" component={guardMoreScreen('TenantSettings', TenantSettingsScreen)} />
-      <Stack.Screen name="LegalSupport" component={LegalSupportScreen} />
-      <Stack.Screen name="ActivityLogs" component={ActivityLogsScreen} />
-      <Stack.Screen name="ActivityLogDetail" component={ActivityLogDetailScreen} />
-      <Stack.Screen name="BackupInfo" component={guardMoreScreen('BackupInfo', BackupInfoScreen)} />
-      <Stack.Screen name="BarcodePrintInfo" component={guardMoreScreen('BarcodePrintInfo', BarcodePrintInfoScreen)} />
-      <Stack.Screen name="Reports" component={ReportsScreen} />
-      <Stack.Screen name="ReportViewer" component={ReportViewerScreen} />
-      <Stack.Screen name="RawMaterialsReport" component={RawMaterialsReportScreen} />
-      <Stack.Screen name="RecipeReports" component={RecipeReportsScreen} />
-      <Stack.Screen name="LegacyReports" component={LegacyReportsScreen} />
-      <Stack.Screen name="Notifications" component={NotificationsScreen} />
-      <Stack.Screen name="Settings" component={SettingsScreen} />
-      <Stack.Screen name="Profile" component={ProfileScreen} />
-      <Stack.Screen name="SyncStatus" component={SyncStatusScreen} />
-      <Stack.Screen name="PrinterProfiles" component={PrinterProfilesScreen} />
-      <Stack.Screen name="PrinterProfileForm" component={PrinterProfileFormScreen} />
-      <Stack.Screen name="PrinterDiagnostics" component={PrinterDiagnosticsScreen} />
-      <Stack.Screen name="PrintQueue" component={PrintQueueScreen} />
-      <Stack.Screen name="KitchenRouting" component={guardMoreScreen('KitchenRouting', KitchenRoutingScreen)} />
-      <Stack.Screen name="KitchenRoutingForm" component={guardMoreScreen('KitchenRoutingForm', KitchenRoutingFormScreen)} />
+      <Stack.Screen name="BranchPrintHub" getComponent={() => guardMoreScreen('BranchPrintHub', require('@/screens/settings/branches/BranchPrintHubScreen').BranchPrintHubScreen)} />
+      <Stack.Screen name="BranchPrintSettings" getComponent={() => guardMoreScreen('BranchPrintSettings', require('@/screens/settings/branches/BranchPrintSettingsScreen').BranchPrintSettingsScreen)} />
+      <Stack.Screen name="BranchKitchenPrinters" getComponent={() => guardMoreScreen('BranchKitchenPrinters', require('@/screens/settings/branches/BranchKitchenPrintersScreen').BranchKitchenPrintersScreen)} />
+      <Stack.Screen name="BranchKitchenRouting" getComponent={() => guardMoreScreen('BranchKitchenRouting', require('@/screens/settings/branches/BranchKitchenRoutingScreen').BranchKitchenRoutingScreen)} />
+      <Stack.Screen name="TenantSettings" getComponent={() => guardMoreScreen('TenantSettings', require('@/screens/settings/TenantSettingsScreen').TenantSettingsScreen)} />
+      <Stack.Screen name="LegalSupport" getComponent={() => require('@/screens/settings/LegalSupportScreen').LegalSupportScreen} />
+      <Stack.Screen name="ActivityLogs" getComponent={() => require('@/screens/settings/ActivityLogsScreen').ActivityLogsScreen} />
+      <Stack.Screen name="ActivityLogDetail" getComponent={() => require('@/screens/settings/ActivityLogDetailScreen').ActivityLogDetailScreen} />
+      <Stack.Screen name="BackupInfo" getComponent={() => guardMoreScreen('BackupInfo', require('@/screens/settings/BackupInfoScreen').BackupInfoScreen)} />
+      <Stack.Screen name="BarcodePrintInfo" getComponent={() => guardMoreScreen('BarcodePrintInfo', require('@/screens/products/BarcodePrintInfoScreen').BarcodePrintInfoScreen)} />
+      <Stack.Screen name="Reports" getComponent={() => require('@/screens/reports/ReportsScreen').ReportsScreen} />
+      <Stack.Screen name="ReportViewer" getComponent={() => require('@/screens/reports/ReportViewerScreen').ReportViewerScreen} />
+      <Stack.Screen name="RawMaterialsReport" getComponent={() => require('@/screens/reports/tabbed/RawMaterialsReportScreen').RawMaterialsReportScreen} />
+      <Stack.Screen name="RecipeReports" getComponent={() => require('@/screens/reports/RecipeReportsScreen').RecipeReportsScreen} />
+      <Stack.Screen name="LegacyReports" getComponent={() => require('@/screens/reports/LegacyReportsScreen').LegacyReportsScreen} />
+      <Stack.Screen name="Notifications" getComponent={() => require('@/screens/notifications/NotificationsScreen').NotificationsScreen} />
+      <Stack.Screen name="Settings" getComponent={() => require('@/screens/settings/SettingsScreen').SettingsScreen} />
+      <Stack.Screen name="Profile" getComponent={() => require('@/screens/settings/ProfileScreen').ProfileScreen} />
+      <Stack.Screen name="SyncStatus" getComponent={() => require('@/screens/settings/SyncStatusScreen').SyncStatusScreen} />
+      <Stack.Screen name="PrinterProfiles" getComponent={() => require('@/screens/settings/PrinterProfilesScreen').PrinterProfilesScreen} />
+      <Stack.Screen name="PrinterProfileForm" getComponent={() => require('@/screens/settings/PrinterProfileFormScreen').PrinterProfileFormScreen} />
+      <Stack.Screen name="PrinterDiagnostics" getComponent={() => require('@/screens/settings/PrinterDiagnosticsScreen').PrinterDiagnosticsScreen} />
+      <Stack.Screen name="PrintQueue" getComponent={() => require('@/screens/settings/PrintQueueScreen').PrintQueueScreen} />
+      <Stack.Screen name="KitchenRouting" getComponent={() => guardMoreScreen('KitchenRouting', require('@/screens/settings/KitchenRoutingScreen').KitchenRoutingScreen)} />
+      <Stack.Screen name="KitchenRoutingForm" getComponent={() => guardMoreScreen('KitchenRoutingForm', require('@/screens/settings/KitchenRoutingFormScreen').KitchenRoutingFormScreen)} />
       <Stack.Screen name="ParityModule" component={GuardedParityModuleScreen} />
     </Stack.Navigator>
   );

@@ -1,5 +1,7 @@
 import './src/bootstrap/rtl';
+import { enableFreeze } from 'react-native-screens';
 import { applyEarlyRtlDefaults } from './src/bootstrap/typography';
+enableFreeze(true);
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';

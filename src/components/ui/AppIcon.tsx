@@ -2,9 +2,9 @@ import React from 'react';
 import { StyleProp, TextStyle } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useColors } from '@/hooks/useColors';
-import { phosphorIconMap } from '@/constants/iconMap';
 
 type IconWeight = 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone';
+type MaterialName = keyof typeof MaterialIcons.glyphMap;
 
 interface AppIconProps {
   name: string;
@@ -14,36 +14,236 @@ interface AppIconProps {
   style?: StyleProp<TextStyle>;
 }
 
-let phosphor: Record<string, React.ComponentType<{ size: number; color: string; weight?: IconWeight }> | undefined> | null = null;
-try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  phosphor = require('phosphor-react-native');
-} catch {
-  phosphor = null;
+/**
+ * PERF-004: Eliminates the 77 MB non-tree-shakeable phosphor-react-native CJS barrel
+ * (~1,500 icons x 6 weights) by mapping semantic & Phosphor icon names directly to
+ * the already-bundled MaterialIcons font.
+ */
+const ICON_ALIASES: Record<string, MaterialName> = {
+  // Semantic module / UI aliases
+  dashboard: 'dashboard',
+  products: 'inventory-2',
+  sales: 'receipt-long',
+  pos: 'point-of-sale',
+  inventory: 'warehouse',
+  purchases: 'shopping-cart',
+  suppliers: 'local-shipping',
+  customers: 'people',
+  expenses: 'payments',
+  vaults: 'account-balance-wallet',
+  delivery: 'delivery-dining',
+  kitchen: 'restaurant',
+  dining: 'table-restaurant',
+  reports: 'assessment',
+  settings: 'settings',
+  coupons: 'confirmation-number',
+  refunds: 'undo',
+  notifications: 'notifications',
+  users: 'admin-panel-settings',
+  promotions: 'campaign',
+  cart: 'shopping-cart',
+  package: 'inventory-2',
+  receipt: 'receipt-long',
+  store: 'storefront',
+  chart: 'show-chart',
+  bolt: 'bolt',
+  shield: 'verified-user',
+  moon: 'dark-mode',
+  sun: 'light-mode',
+  bell: 'notifications',
+  envelope: 'mail-outline',
+  lock: 'lock',
+  key: 'vpn-key',
+  x: 'close',
+  plus: 'add',
+  minus: 'remove',
+  dots: 'more-horiz',
+  gift: 'card-giftcard',
+  coins: 'monetization-on',
+  tag: 'local-offer',
+  note: 'sticky-note-2',
+  document: 'description',
+  eye: 'visibility',
+  eyeOff: 'visibility-off',
+  copy: 'content-copy',
+  grid: 'grid-view',
+  columns: 'view-column',
+  barcode: 'qr-code-scanner',
+  wifiOff: 'wifi-off',
+  battery: 'battery-full',
+  signal: 'signal-cellular-alt',
+  qr: 'qr-code-2',
+  user: 'person-outline',
+  usersThree: 'groups',
+  car: 'directions-car',
+  bike: 'pedal-bike',
+  truck: 'local-shipping',
+  stack: 'layers',
+  shelf: 'shelves',
+  scales: 'balance',
+  bank: 'account-balance',
+  building: 'business',
+  briefcase: 'work',
+  clipboard: 'assignment',
+  magnifying: 'search',
+  funnel: 'filter-list',
+  sliders: 'tune',
+  gear: 'settings',
+  cpu: 'memory',
+  globe: 'public',
+  pin: 'place',
+  compass: 'explore',
+  paintbrush: 'brush',
+  ruler: 'straighten',
+  pencil: 'edit',
+  eraser: 'backspace',
+  trash: 'delete',
+  fire: 'local-fire-department',
+  drop: 'water-drop',
+  wind: 'air',
+  snow: 'ac-unit',
+  cloud: 'cloud',
+  lightning: 'bolt',
+  sparkle: 'auto-awesome',
+  arrow: 'chevron-right',
+  back: 'chevron-left',
+  chevron: 'chevron-right',
+  success: 'check-circle',
+  loading: 'autorenew',
+  calendar: 'event',
+  download: 'download',
+
+  // Phosphor kebab-case names used in components
+  'caret-right': 'chevron-right',
+  'caret-left': 'chevron-left',
+  'caret-up': 'expand-less',
+  'caret-down': 'expand-more',
+  'arrow-left': 'arrow-back',
+  'arrow-right': 'arrow-forward',
+  'arrow-up': 'arrow-upward',
+  'arrow-down': 'arrow-downward',
+  'arrow-clockwise': 'refresh',
+  'arrow-counter-clockwise': 'undo',
+  'magnifying-glass': 'search',
+  'dots-three': 'more-horiz',
+  'cloud-slash': 'cloud-off',
+  'list-bullets': 'format-list-bulleted',
+  'hard-drives': 'dns',
+  'warning-octagon': 'error-outline',
+  'chart-bar': 'bar-chart',
+  'chart-line': 'show-chart',
+  'clock': 'schedule',
+  'sign-out': 'logout',
+  'fork-knife': 'restaurant',
+  'cooking-pot': 'restaurant-menu',
+  'shopping-bag': 'shopping-bag',
+  'trend-up': 'trending-up',
+  'trend-down': 'trending-down',
+
+  // PascalCase Phosphor names (e.g. forwarded through phosphorIconMap)
+  House: 'home',
+  Package: 'inventory-2',
+  Receipt: 'receipt-long',
+  Storefront: 'storefront',
+  Warehouse: 'warehouse',
+  ShoppingCart: 'shopping-cart',
+  ShoppingBag: 'shopping-bag',
+  Truck: 'local-shipping',
+  Users: 'people',
+  UsersThree: 'groups',
+  User: 'person-outline',
+  UserGear: 'admin-panel-settings',
+  CreditCard: 'credit-card',
+  Wallet: 'account-balance-wallet',
+  CurrencyDollar: 'attach-money',
+  CurrencyDollarSimpleSlash: 'money-off',
+  Motorcycle: 'delivery-dining',
+  CookingPot: 'restaurant',
+  ForkKnife: 'restaurant',
+  ChartLine: 'show-chart',
+  ChartLineUp: 'insights',
+  ChartBar: 'bar-chart',
+  Gear: 'settings',
+  Ticket: 'confirmation-number',
+  ArrowCounterClockwise: 'undo',
+  ArrowClockwise: 'refresh',
+  ArrowLeft: 'arrow-back',
+  ArrowRight: 'arrow-forward',
+  ArrowUp: 'arrow-upward',
+  ArrowDown: 'arrow-downward',
+  ArrowUpRight: 'open-in-new',
+  Bell: 'notifications',
+  Megaphone: 'campaign',
+  Clock: 'schedule',
+  PlayCircle: 'play-circle-outline',
+  CheckCircle: 'check-circle',
+  XCircle: 'cancel',
+  Notepad: 'edit-note',
+  MagnifyingGlass: 'search',
+  List: 'menu',
+  ListBullets: 'format-list-bulleted',
+  SignOut: 'logout',
+  Plus: 'add',
+  Minus: 'remove',
+  X: 'close',
+  CaretRight: 'chevron-right',
+  CaretLeft: 'chevron-left',
+  CaretUp: 'expand-less',
+  CaretDown: 'expand-more',
+  PencilSimple: 'edit',
+  Trash: 'delete',
+  Funnel: 'filter-list',
+  Calendar: 'event',
+  DownloadSimple: 'download',
+  Warning: 'warning',
+  WarningOctagon: 'error-outline',
+  Info: 'info',
+  Circle: 'circle',
+  CircleNotch: 'autorenew',
+  CloudSlash: 'cloud-off',
+  DotsThree: 'more-horiz',
+  DotsThreeHorizontal: 'more-horiz',
+  DotsThreeVertical: 'more-vert',
+  HardDrives: 'dns',
+  Moon: 'dark-mode',
+  Sun: 'light-mode',
+  FileText: 'summarize',
+  TrendUp: 'trending-up',
+  TrendDown: 'trending-down',
+  SealCheck: 'verified',
+  Eye: 'visibility',
+  EyeSlash: 'visibility-off',
+  Briefcase: 'work',
+  Printer: 'print',
+  QrCode: 'qr-code-2',
+  Barcode: 'qr-code-scanner',
+  Wifi: 'wifi',
+  WifiSlash: 'wifi-off',
+  Lightning: 'bolt',
+  ShieldCheck: 'verified-user',
+  Check: 'check',
+  Lock: 'lock',
+  Key: 'vpn-key',
+  Phone: 'phone',
+  Envelope: 'mail-outline',
+};
+
+const GLYPH_MAP = MaterialIcons.glyphMap as Record<string, number>;
+
+function resolveMaterialIcon(name: string): MaterialName {
+  const aliased = ICON_ALIASES[name];
+  if (aliased && GLYPH_MAP[aliased] != null) return aliased;
+  if (GLYPH_MAP[name] != null) return name as MaterialName;
+  const lower = name.toLowerCase();
+  const aliasedLower = ICON_ALIASES[lower];
+  if (aliasedLower && GLYPH_MAP[aliasedLower] != null) return aliasedLower;
+  if (GLYPH_MAP[lower] != null) return lower as MaterialName;
+  return 'circle';
 }
 
-function kebabToPascal(str: string): string {
-  return str
-    .split('-')
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join('');
-}
-
-export function AppIcon({ name, size = 22, color, weight = 'regular', style }: AppIconProps) {
+export function AppIcon({ name, size = 22, color, style }: AppIconProps) {
   const c = useColors();
   const iconColor = color ?? c.text;
-
-  if (phosphor) {
-    const pascalName = phosphorIconMap[name] ?? kebabToPascal(name);
-    const IconComp = phosphor[pascalName] as
-      | React.ComponentType<{ size: number; color: string; weight?: IconWeight; style?: StyleProp<TextStyle> }>
-      | undefined;
-
-    if (IconComp) {
-      return React.createElement(IconComp, { size, color: iconColor, weight, style });
-    }
-  }
-
-  const miName = name as keyof typeof MaterialIcons.glyphMap;
+  const miName = resolveMaterialIcon(name);
   return <MaterialIcons name={miName} size={size} color={iconColor} style={style} />;
 }

@@ -25,22 +25,28 @@ export function SalesChannelChips({ disabled, showExternalReferenceInput = true 
     [salesChannelId, salesChannels],
   );
 
+  const chipStyles = useMemo(
+    () =>
+      StyleSheet.create({
+        chip: {
+          borderWidth: 1,
+          borderColor: c.border,
+          borderRadius: radius.lg,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.sm,
+          backgroundColor: c.surface,
+        },
+        active: {
+          borderColor: c.accent,
+          backgroundColor: c.accentSoft,
+        },
+      }),
+    [c.accent, c.accentSoft, c.border, c.surface],
+  );
+
   if (!salesChannels.length) return null;
 
-  const styles = StyleSheet.create({
-    chip: {
-      borderWidth: 1,
-      borderColor: c.border,
-      borderRadius: radius.lg,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      backgroundColor: c.surface,
-    },
-    active: {
-      borderColor: c.accent,
-      backgroundColor: c.accentSoft,
-    },
-  });
+  const styles = chipStyles;
 
   return (
     <View style={{ gap: spacing.sm }}>

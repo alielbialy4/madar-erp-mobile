@@ -80,6 +80,11 @@ export const useNetworkStore = create<NetworkState>((set, get) => {
     isInternetReachable: null,
     lastOnlineAt: null,
     reportBackendReachable: () => {
+      const state = get();
+      if (state.isBackendReachable && state.isOnline && state.lastOnlineAt) {
+        const elapsed = Date.now() - Date.parse(state.lastOnlineAt);
+        if (Number.isFinite(elapsed) && elapsed < 15_000) return;
+      }
       applyFlags({ isBackendReachable: true });
     },
     reportBackendUnreachable: () => {

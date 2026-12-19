@@ -50,7 +50,7 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<string | undefined>();
   const debounced = useDebouncedValue(query);
-  const listParams = useMemo(() => buildSalesListParams(debounced, filters), [debounced, filters]);
+  const listParams = useMemo(() => ({ ...buildSalesListParams(debounced, filters), summary: 1 }), [debounced, filters]);
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Sale & Record<string, unknown>>(
     salesAPI.getAll,
     listParams,

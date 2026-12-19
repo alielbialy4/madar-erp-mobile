@@ -50,6 +50,35 @@ registerBackendReachabilityProbe(async () => {
   }
 });
 
+function readMemoryAuth(): { token: string | null; tenantSlug: string | null; permissionsVersion?: number } | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const state = require('@/store/authStore').useAuthStore.getState();
+    if (state?.token) {
+      return {
+        token: state.token,
+        tenantSlug: state.tenantSlug ?? null,
+        permissionsVersion: state.user?.permissions_version,
+      };
+    }
+  } catch {
+    // Store unavailable in isolated unit tests — fall back to SecureStore.
+  }
+  return null;
+}
+
+function readMemoryBranchScope(): { resolved: boolean; branchId: string | null } {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const state = require('@/store/branchStore').useBranchStore.getState();
+    if (state?.viewMode === 'global') return { resolved: true, branchId: null };
+    if (state?.activeBranch?.id) return { resolved: true, branchId: state.activeBranch.id };
+  } catch {
+    // Store unavailable in isolated unit tests — fall back to AsyncStorage.
+  }
+  return { resolved: false, branchId: null };
+}
+
 async function getTenantSlug(session?: AuthSession | null): Promise<string | null> {
   if (session?.tenant_slug) return session.tenant_slug;
   return storageGet<string>(storageKeys.tenantSlug);
@@ -60,6 +89,8 @@ async function resolveBranchHeader(config: InternalAxiosRequestConfig): Promise<
   if (explicit) return String(explicit);
   const params = config.params as Record<string, unknown> | undefined;
   if (params?.branch_id) return String(params.branch_id);
+  const memBranch = readMemoryBranchScope();
+  if (memBranch.resolved) return memBranch.branchId;
   const mode = await storageGet<'branch' | 'global'>(storageKeys.branchViewMode);
   if (mode === 'global') return null;
   const activeBranch = await storageGet<Branch>(storageKeys.activeBranch);
@@ -68,10 +99,19 @@ async function resolveBranchHeader(config: InternalAxiosRequestConfig): Promise<
 
 apiClient.interceptors.request.use(async (config) => {
   (config as RequestWithGeneration)._sessionGeneration = sessionGeneration;
-  const session = await secureGet<AuthSession>(storageKeys.authSession);
-  const tenantSlug = await getTenantSlug(session);
-  if (tenantSlug) config.headers.set('X-Tenant-Slug', tenantSlug);
-  if (session?.token) config.headers.set('Authorization', `Bearer ${session.token}`);
+  // PERF-007: Read active auth/tenant/branch from in-memory stores instead of
+  // decrypting Android Keystore + querying AsyncStorage on every single HTTP request.
+  const memAuth = readMemoryAuth();
+  if (memAuth?.token) {
+    config.headers.set('Authorization', `Bearer ${memAuth.token}`);
+    const tenantSlug = memAuth.tenantSlug || (await storageGet<string>(storageKeys.tenantSlug));
+    if (tenantSlug) config.headers.set('X-Tenant-Slug', tenantSlug);
+  } else {
+    const session = await secureGet<AuthSession>(storageKeys.authSession);
+    const tenantSlug = await getTenantSlug(session);
+    if (tenantSlug) config.headers.set('X-Tenant-Slug', tenantSlug);
+    if (session?.token) config.headers.set('Authorization', `Bearer ${session.token}`);
+  }
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const lang = require('@/store/localeStore').useLocaleStore.getState().language;
@@ -131,11 +171,8 @@ apiClient.interceptors.response.use(
     }
     const headerV = response.headers?.['x-permissions-version'];
     if (headerV !== undefined && headerV !== null && String(headerV) !== '') {
-      void (async () => {
-        const { secureGet } = await import('@/services/storage');
-        const { storageKeys } = await import('@/services/storage');
-        const session = await secureGet<{ user?: { permissions_version?: number } }>(storageKeys.authSession);
-        const local = session?.user?.permissions_version;
+      const memAuth = readMemoryAuth();
+      const checkAndRefresh = (local: number | undefined) => {
         if (local !== undefined && String(headerV) !== String(local)) {
           if (permissionsRefreshTimer) clearTimeout(permissionsRefreshTimer);
           permissionsRefreshTimer = setTimeout(() => {
@@ -145,7 +182,16 @@ apiClient.interceptors.response.use(
             });
           }, 400);
         }
-      })();
+      };
+      if (memAuth) {
+        checkAndRefresh(memAuth.permissionsVersion);
+      } else {
+        void (async () => {
+          const { secureGet: sg, storageKeys: sk } = await import('@/services/storage');
+          const session = await sg<{ user?: { permissions_version?: number } }>(sk.authSession);
+          checkAndRefresh(session?.user?.permissions_version);
+        })();
+      }
     }
     return response;
   },

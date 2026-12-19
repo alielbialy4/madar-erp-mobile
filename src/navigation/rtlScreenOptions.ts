@@ -8,4 +8,5 @@ export const rtlStackScreenOptions: NativeStackNavigationOptions = {
   gestureEnabled: true,
   fullScreenGestureEnabled: true,
   gestureDirection: 'horizontal',
+  freezeOnBlur: true,
 };

@@ -67,9 +67,8 @@ export function resolveTajawalStyle(style?: StyleProp<TextStyle>, fallback: stri
   };
 }
 
-/** Fonts + non-alignment styles only — AppText applies writingDirection/textAlign separately. */
-export function resolveTajawalFontOnly(style?: StyleProp<TextStyle>, fallback: string = fonts.regular): TextStyle {
-  const flat = StyleSheet.flatten(style) as TextStyle | undefined;
+/** Fonts + non-alignment styles only from a pre-flattened style (avoids double flatten in AppText). */
+export function resolveTajawalFontFromFlat(flat: TextStyle | undefined, fallback: string = fonts.regular): TextStyle {
   if (!flat) return { fontFamily: fallback };
 
   const { fontWeight, fontFamily, textAlign: _ta, writingDirection: _wd, ...rest } = flat;
@@ -77,4 +76,10 @@ export function resolveTajawalFontOnly(style?: StyleProp<TextStyle>, fallback: s
     ...rest,
     fontFamily: resolveFontFamily(flat, fallback),
   };
+}
+
+/** Fonts + non-alignment styles only — AppText applies writingDirection/textAlign separately. */
+export function resolveTajawalFontOnly(style?: StyleProp<TextStyle>, fallback: string = fonts.regular): TextStyle {
+  const flat = StyleSheet.flatten(style) as TextStyle | undefined;
+  return resolveTajawalFontFromFlat(flat, fallback);
 }

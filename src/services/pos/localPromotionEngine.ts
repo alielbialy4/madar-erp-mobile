@@ -254,11 +254,16 @@ export function evaluateLocalCartPromotions(
   branchId: string | null,
   context: PromotionContext = {},
 ): LocalPromotionResult {
-  const items = enrichCartLines(lines, products);
-  const originalTotal = sumLines(items);
-  if (!promotions?.length || items.length === 0) {
+  // PERF-009: Early-return before building full-catalog Map(products) when no promotions exist.
+  if (!promotions?.length || lines.length === 0) {
+    let originalTotal = 0;
+    for (let i = 0; i < lines.length; i += 1) {
+      originalTotal += lineSubtotal(lines[i]!);
+    }
     return { originalTotal, promotionDiscountTotal: 0, applied: [] };
   }
+  const items = enrichCartLines(lines, products);
+  const originalTotal = sumLines(items);
 
   const sorted = [...promotions].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
   let running = originalTotal;

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, BackHandler, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { AppBottomSheet } from '@/components/layout';
@@ -968,11 +968,43 @@ export function POSScreen({ navigation }: { navigation: any }) {
     });
   }, [refreshSelectedCustomerBalances]);
 
+  // DEF-CACHE-001: Refresh POS catalog silently on focus re-entry and foreground resume
+  // (throttled to 15s) so Web ERP price/menu updates propagate cleanly without stale prices.
+  const lastCatalogCheckRef = useRef<number>(0);
   useEffect(() => {
+    if (!isFocused || !isOnline || !activeBranch?.id) return;
+    const now = Date.now();
+    if (lastCatalogCheckRef.current > 0 && now - lastCatalogCheckRef.current >= 15_000) {
+      lastCatalogCheckRef.current = now;
+      void loadCatalog({ silent: true });
+    } else if (lastCatalogCheckRef.current === 0) {
+      lastCatalogCheckRef.current = now;
+    }
+  }, [isFocused, isOnline, activeBranch?.id, loadCatalog]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active' || !isFocused || !activeBranch?.id) return;
+      if (!useNetworkStore.getState().isOnline) return;
+      const now = Date.now();
+      if (now - lastCatalogCheckRef.current >= 15_000) {
+        lastCatalogCheckRef.current = now;
+        void loadCatalog({ silent: true });
+      }
+    });
+    return () => sub.remove();
+  }, [isFocused, activeBranch?.id, loadCatalog]);
+
+  useEffect(() => {
+    // PERF-002: Skip unused cartPulse state updates + 400ms timer on tablet layout.
+    if (isTablet) {
+      prevCartCount.current = cartItemCount;
+      return;
+    }
     if (cartItemCount > prevCartCount.current) {
       setCartPulse(true);
       const t = setTimeout(() => setCartPulse(false), 400);
-      if (!isTablet) setMobileTab('cart');
+      setMobileTab('cart');
       prevCartCount.current = cartItemCount;
       return () => clearTimeout(t);
     }
@@ -2132,7 +2164,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
                 onProductPress={handleProductPress}
                 onBarcodeScan={handleBarcodeScan}
                 refreshing={catalogRefreshing}
-                onRefresh={() => void refreshCatalog()}
+                onRefresh={refreshCatalog}
                 bottomInset={spacing.xl}
               />
             </View>
@@ -2142,6 +2174,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
         </>
       )}
 
+      {/* PERF-002: Mount POS modals/sheets only while open so closed trees never reconcile on cart taps. */}
+      {checkoutOpen ? (
       <PosPaymentModal
         visible={checkoutOpen}
         onClose={() => {
@@ -2269,7 +2303,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
         onDeliveryCollectionMethodChange={setDeliveryCollectionMethod}
         platformManagedDelivery={platformManagedDelivery}
       />
+      ) : null}
 
+      {modifierOpen ? (
       <ModifierPickerSheet
         visible={modifierOpen}
         product={modifierProduct}
@@ -2281,7 +2317,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
         }}
         onConfirm={handleModifierConfirm}
       />
+      ) : null}
 
+      {variantOpen ? (
       <VariantPickerSheet
         visible={variantOpen}
         product={variantProduct}
@@ -2291,7 +2329,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
         }}
         onSelect={handleVariantSelect}
       />
+      ) : null}
 
+      {customerOpen ? (
       <AppBottomSheet visible={customerOpen} onClose={() => setCustomerOpen(false)}>
         <View style={styles.sheet}>
           <AppSectionHeader title="اختيار عميل" />
@@ -2317,7 +2357,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
           />
         </View>
       </AppBottomSheet>
+      ) : null}
 
+      {quickCustomerOpen ? (
       <QuickCustomerSheet
         visible={quickCustomerOpen}
         branchId={activeBranch?.id ?? null}
@@ -2329,7 +2371,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
           void loadCatalog();
         }}
       />
+      ) : null}
 
+      {cashMovementOpen ? (
       <CashMovementSheet
         visible={cashMovementOpen}
         shift={shift}
@@ -2339,15 +2383,18 @@ export function POSScreen({ navigation }: { navigation: any }) {
           void refreshShift();
         }}
       />
+      ) : null}
 
+      {shiftSummaryOpen ? (
       <ShiftSummarySheet
         visible={shiftSummaryOpen}
         shiftId={shift?.id ?? null}
         branchId={activeBranch?.id ?? shift?.branch_id ?? null}
         onClose={() => setShiftSummaryOpen(false)}
       />
+      ) : null}
 
-      {showCloseShiftAction ? (
+      {showCloseShiftAction && closeShiftOpen ? (
       <CloseShiftSheet
         visible={closeShiftOpen}
         shift={shift ? toExtendedShift(shift) : null}
@@ -2360,6 +2407,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       />
       ) : null}
 
+      {isFocused && needOpenShift ? (
       <OpenShiftSheet
         visible={isFocused && needOpenShift}
         branchId={activeBranch?.id ?? null}
@@ -2369,7 +2417,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
         onClose={() => {}}
         onSuccess={() => void refreshShift()}
       />
+      ) : null}
 
+      {isFocused && needRegisterSession ? (
       <RegisterSessionGateSheet
         visible={isFocused && needRegisterSession}
         branchId={activeBranch?.id ?? null}
@@ -2392,7 +2442,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
           })();
         }}
       />
+      ) : null}
 
+      {closeRegisterOpen ? (
       <CloseRegisterSessionSheet
         visible={closeRegisterOpen}
         onClose={() => setCloseRegisterOpen(false)}
@@ -2401,7 +2453,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
           setSessionLabel(null);
         }}
       />
+      ) : null}
 
+      {tablesOpen ? (
       <PosTablesModal
         visible={tablesOpen}
         branchId={activeBranch?.id ?? null}
@@ -2415,8 +2469,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
         onTransferTable={handleTransferTableFromSheet}
         onMergeTable={handleMergeTableFromSheet}
       />
+      ) : null}
 
-      {POS_HOLD_CARTS_ENABLED ? (
+      {POS_HOLD_CARTS_ENABLED && holdCartsOpen ? (
         <HoldCartsSheet
           visible={holdCartsOpen}
           initialMode={holdCartsMode}
@@ -2445,6 +2500,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         />
       ) : null}
 
+      {pendingTakeawaysOpen ? (
       <PendingTakeawaysSheet
         visible={pendingTakeawaysOpen}
         isOnline={isOnline}
@@ -2481,7 +2537,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
           setPosNotice(tx('تم فتح طلب التيك أواي المعلق في السلة.'));
         }}
       />
+      ) : null}
 
+      {discountSheetOpen ? (
       <PosDiscountSheet
         visible={discountSheetOpen}
         onClose={() => setDiscountSheetOpen(false)}
@@ -2494,7 +2552,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
         onApplyPercent={handleManualDiscountPercentChange}
         onApplyAmount={handleManualDiscountAmountChange}
       />
+      ) : null}
 
+      {couponSheetOpen ? (
       <PosCouponSheet
         visible={couponSheetOpen}
         onClose={() => setCouponSheetOpen(false)}
@@ -2508,6 +2568,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         onValidateCoupon={validateCoupon}
         onRemoveCoupon={removeCoupon}
       />
+      ) : null}
     </SafeAreaView>
   );
 }

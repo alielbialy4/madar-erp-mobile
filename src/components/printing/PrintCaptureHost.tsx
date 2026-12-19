@@ -210,13 +210,12 @@ export function PrintCaptureHost() {
     return () => registerPrintCapture(null);
   }, [dequeueNextJob]);
 
-  if (Platform.OS === 'web' && !renderJob) {
+  // PERF-011: Mount offscreen 576px receipt view tree only while a capture job is active.
+  if (!renderJob) {
     return null;
   }
 
-  const displayJob: PrintCaptureJob =
-    renderJob ??
-    ({ kind: 'receipt', payload: PLACEHOLDER_RECEIPT, profile: PLACEHOLDER_PROFILE } as PrintCaptureJob);
+  const displayJob: PrintCaptureJob = renderJob;
 
   const captureWidthPx = thermalCaptureWidth(displayJob.profile.paper_width);
 

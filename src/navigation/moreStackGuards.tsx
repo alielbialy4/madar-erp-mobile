@@ -7,13 +7,18 @@ import type { MoreStackParamList } from '@/types/navigation';
 import { ParityModuleScreen } from '@/screens/shared/ParityModuleScreen';
 
 
+const guardedScreenCache = new Map<string, React.ComponentType<any>>();
+
 export function guardMoreScreen<K extends keyof MoreStackParamList>(
   screen: K,
   Component: React.ComponentType<any>,
 ): React.ComponentType<any> {
+  const cached = guardedScreenCache.get(String(screen));
+  if (cached) return cached;
   const modes = getAllowedModesForMoreScreen(screen);
-  if (modes.length === 2) return Component;
-  return withViewModeGuard(Component, modes);
+  const resolved = modes.length === 2 ? Component : withViewModeGuard(Component, modes);
+  guardedScreenCache.set(String(screen), resolved);
+  return resolved;
 }
 
 type ParityModuleProps = React.ComponentProps<typeof ParityModuleScreen>;

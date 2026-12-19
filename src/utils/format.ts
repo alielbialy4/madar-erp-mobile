@@ -1,3 +1,18 @@
+const moneyFormatter = new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 2 });
+const numberFormatter = new Intl.NumberFormat('ar-EG-u-nu-latn', { maximumFractionDigits: 4 });
+const dateOnlyFormatter = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+});
+const dateTimeFormatter = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 function defaultCurrencyLabel(): string {
   if (typeof document !== 'undefined' && document.documentElement?.getAttribute('lang')?.startsWith('en')) {
     return 'EGP';
@@ -8,14 +23,14 @@ function defaultCurrencyLabel(): string {
 export function money(value: unknown, currency = defaultCurrencyLabel()): string {
   const numberValue = typeof value === 'string' ? Number(value) : typeof value === 'number' ? value : 0;
   if (!Number.isFinite(numberValue)) return `0 ${currency}`;
-  return `${numberValue.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 })} ${currency}`;
+  return `${moneyFormatter.format(numberValue)} ${currency}`;
 }
 
 export function numberText(value: unknown): string {
   const numberValue = typeof value === 'string' ? Number(value) : typeof value === 'number' ? value : 0;
   if (!Number.isFinite(numberValue)) return '0';
   // maxFractionDigits without minimum strips trailing zeros (44.0000 → 44).
-  return numberValue.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 4 });
+  return numberFormatter.format(numberValue);
 }
 
 export function dateText(value?: string | null): string {
@@ -28,21 +43,11 @@ export function dateText(value?: string | null): string {
       Number(dateOnlyMatch[2]) - 1,
       Number(dateOnlyMatch[3]),
     );
-    return localDate.toLocaleDateString('ar-EG-u-nu-latn', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
+    return dateOnlyFormatter.format(localDate);
   }
   const date = new Date(trimmed);
   if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString('ar-EG-u-nu-latn', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return dateTimeFormatter.format(date);
 }
 
 export function asText(value: unknown, fallback = '—'): string {

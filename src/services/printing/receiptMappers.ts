@@ -177,6 +177,7 @@ export function mapSalePrintResponseToPayload(
         unit_price: Number(item.unit_price ?? 0),
         discount: Number(item.discount ?? 0),
         line_total: Number(item.subtotal ?? 0),
+        notes: item.notes ? String(item.notes) : undefined,
         category_name: category?.name ?? null,
         options: Array.isArray(item.options)
           ? (item.options as { group_title?: string; options?: { name?: string; applied_price?: number }[] }[]).map(
@@ -194,7 +195,9 @@ export function mapSalePrintResponseToPayload(
     subtotal: Number(totals?.subtotal ?? sale.subtotal ?? 0),
     discount: Number(totals?.discount ?? sale.discount ?? 0),
     tax: Number(totals?.tax ?? sale.tax ?? 0),
+    service_charge: Number(totals?.service_charge ?? sale.service_charge ?? 0),
     delivery_fee: mode === 'return' || mode === 'current' ? 0 : Number(sale.delivery_fee ?? 0),
+    loyalty_discount: Number(totals?.loyalty_discount ?? sale.loyalty_discount ?? 0),
     total: Number(totals?.total ?? sale.total ?? 0),
     paid: Number(totals?.paid ?? sale.paid ?? 0),
     change: Number(sale.change ?? 0),

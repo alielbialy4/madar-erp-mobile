@@ -33,14 +33,15 @@ export function ReceiptInvoiceBarcode({ value, width = 280, height = 40, fontSiz
   }, [captureLite, trimmed, onReady]);
 
   if (!trimmed) return null;
+  const barWidth = width <= 384 ? 1.0 : 1.25;
   return (
-    <View style={{ alignItems: 'center', marginVertical: 4 }}>
-      <Barcode value={trimmed} format="CODE128" singleBarWidth={1.1} height={height} />
-      <View style={{ flexDirection: 'row', marginTop: 2, gap: 4 }}>
-        <Text style={{ fontSize, color: designColors.black, fontWeight: '400' }}>
+    <View style={{ alignItems: 'center', paddingVertical: 10, paddingHorizontal: 16 }}>
+      <Barcode value={trimmed} format="CODE128" singleBarWidth={barWidth} height={Math.max(height, 46)} />
+      <View style={{ flexDirection: 'row', marginTop: 6, gap: 6, alignItems: 'center' }}>
+        <Text style={{ fontSize, color: designColors.black, fontWeight: '700' }}>
           {receiptPrintLabels.invoiceNumber}:
         </Text>
-        <Text style={{ fontSize, color: designColors.black, fontWeight: '500' }} numeric>
+        <Text style={{ fontSize, color: designColors.black, fontWeight: '800' }} numeric>
           {trimmed}
         </Text>
       </View>

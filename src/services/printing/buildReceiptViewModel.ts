@@ -1,9 +1,12 @@
 import type { ReceiptPrintLabels } from '@/constants/printLabels';
-import { receiptPrintLabels } from '@/constants/printLabels';
+import {
+  getOrderTypePrintLabel,
+  getPaymentPrintLabel,
+  receiptPrintLabels,
+} from '@/constants/printLabels';
 import { clampPrintFontSize, scaleReceiptCssPx } from '@/services/printing/printTypography';
 import type { BranchPrintSettingsNormalized } from '@/utils/branchPrintSettings';
 import { clampLogoScale } from '@/utils/printLogoSize';
-import { money } from '@/utils/format';
 import type {
   ReceiptLineOptionGroup,
   ReceiptPaymentBreakdownLine,
@@ -49,7 +52,9 @@ export type ReceiptViewModel = {
   couponCode: string;
   couponDiscount: number;
   tax: number;
+  serviceCharge: number;
   deliveryFee: number;
+  loyaltyDiscount: number;
   total: number;
   paymentBreakdown: ReceiptPaymentBreakdownLine[];
   showPaid: boolean;
@@ -67,8 +72,18 @@ function asNumber(value: number | string | undefined | null): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+function formatReceiptCurrency(amount: number): string {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  return `${safe.toFixed(2)} ج.م`;
+}
+
 function activePaymentBreakdown(breakdown?: ReceiptPaymentBreakdownLine[]): ReceiptPaymentBreakdownLine[] {
-  return (breakdown ?? []).filter((line) => asNumber(line.amount) > 0);
+  return (breakdown ?? [])
+    .filter((line) => asNumber(line.amount) > 0)
+    .map((line) => ({
+      label: getPaymentPrintLabel(line.label),
+      amount: asNumber(line.amount),
+    }));
 }
 
 function buildPaymentSummary(
@@ -81,8 +96,8 @@ function buildPaymentSummary(
       .filter(Boolean)
       .join(' · ');
   }
-  if (payload.payment_type?.trim() && payload.payment_type !== 'split') {
-    return payload.payment_type.trim();
+  if (payload.payment_type?.trim() && payload.payment_type.trim().toLowerCase() !== 'split') {
+    return getPaymentPrintLabel(payload.payment_type.trim());
   }
   if (breakdown.length === 1 && breakdown[0].label.trim()) {
     return breakdown[0].label.trim();
@@ -114,7 +129,7 @@ export function buildReceiptViewModel(payload: ReceiptPrintPayload): ReceiptView
   const brand: BranchPrintSettingsNormalized | undefined = payload._printSettings;
   const fontSizePx = clampPrintFontSize(brand?.customer_receipt_font_size, 'customer');
   const scaled = (base: number) => scaleReceiptCssPx(base, fontSizePx);
-  const formatCurrency = (amount: number) => money(amount);
+  const formatCurrency = (amount: number) => formatReceiptCurrency(amount);
 
   const showInvoiceNumber = brand?.receipt_show_invoice_number !== false;
   const showInvoiceBarcode = brand?.receipt_show_invoice_barcode !== false;
@@ -135,8 +150,9 @@ export function buildReceiptViewModel(payload: ReceiptPrintPayload): ReceiptView
   const breakdown = activePaymentBreakdown(payload.payment_breakdown);
   const { couponCode, couponDiscount } = receiptCouponFromPayload(payload);
 
-  const orderParts = [payload.order_type, payload.table_name].filter(Boolean);
-  const orderContext = orderParts.join(' — ');
+  const localizedOrderType = getOrderTypePrintLabel(payload.order_type);
+  const orderParts = [localizedOrderType, payload.table_name?.trim()].filter(Boolean);
+  const orderContext = orderParts.join(' · ');
 
   const branchDisplayName = payload.branch_name?.trim() || 'Madar ERP';
 
@@ -183,7 +199,9 @@ export function buildReceiptViewModel(payload: ReceiptPrintPayload): ReceiptView
     couponCode,
     couponDiscount,
     tax: payload.tax,
+    serviceCharge: asNumber(payload.service_charge),
     deliveryFee: asNumber(payload.delivery_fee),
+    loyaltyDiscount: asNumber(payload.loyalty_discount),
     total: payload.total,
     paymentBreakdown: breakdown,
     showPaid: shouldShowPaidRow(payload),

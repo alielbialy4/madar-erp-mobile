@@ -16,8 +16,11 @@ export type ReceiptPrintLabels = {
   total: string;
   subtotal: string;
   tax: string;
+  serviceCharge: string;
   discount: string;
+  loyaltyDiscount: string;
   deliveryFee: string;
+  itemNote: string;
   paid: string;
   change: string;
   balance: string;
@@ -47,10 +50,13 @@ export const receiptPrintLabels: ReceiptPrintLabels = {
   qty: 'كمية',
   price: 'السعر',
   total: 'الإجمالي',
-  subtotal: 'المجموع',
+  subtotal: 'المجموع الفرعي',
   tax: 'الضريبة',
-  discount: 'خصم',
+  serviceCharge: 'رسوم الخدمة',
+  discount: 'الخصم',
+  loyaltyDiscount: 'خصم النقاط',
   deliveryFee: 'رسوم التوصيل',
+  itemNote: 'ملاحظة',
   paid: 'المدفوع',
   change: 'الباقي',
   balance: 'المتبقي',
@@ -68,11 +74,28 @@ const PAYMENT_LABELS: Record<string, string> = {
   cash: 'نقدي',
   card: 'بطاقة',
   credit: 'آجل',
+  credit_settled: 'آجل (محصّلة)',
   layaway: 'تقسيط',
   split: 'دفع مقسم',
+  mixed: 'مختلط',
   instapay: 'إنستا باي',
   electronic_wallet: 'محفظة إلكترونية',
+  wallet: 'محفظة العميل',
+  vodafone_cash: 'فودافون كاش',
+  bank_transfer: 'تحويل بنكي',
+  payment_gateway: 'بوابة دفع',
   gift_card: 'بطاقة هدايا',
+  test: 'اختبار طباعة',
+};
+
+const ORDER_TYPE_LABELS: Record<string, string> = {
+  dine_in: 'صالة',
+  takeaway: 'تيك أواي',
+  delivery: 'توصيل',
+  drive_thru: 'خدمة السيارات',
+  completed: 'مكتملة',
+  pending: 'معلقة',
+  cancelled: 'ملغاة',
 };
 
 export function getPaymentPrintLabel(type: string): string {
@@ -80,10 +103,18 @@ export function getPaymentPrintLabel(type: string): string {
   return PAYMENT_LABELS[key] ?? type;
 }
 
+export function getOrderTypePrintLabel(type?: string | null): string {
+  if (!type?.trim()) return '';
+  const key = type.trim().toLowerCase();
+  return ORDER_TYPE_LABELS[key] ?? type.trim();
+}
+
 export type KitchenPrintLabels = {
   kitchen: string;
   bar: string;
   reprint: string;
+  addItems: string;
+  cancelled: string;
   orderNumber: string;
   invoiceNumber: string;
   table: string;
@@ -92,6 +123,7 @@ export type KitchenPrintLabels = {
   orderType: string;
   route: string;
   kitchenNotes: string;
+  itemNote: string;
   item: string;
   qty: string;
   systemRef: string;
@@ -102,14 +134,17 @@ export const kitchenPrintLabels: KitchenPrintLabels = {
   kitchen: 'المطبخ',
   bar: 'البار',
   reprint: 'إعادة طباعة',
+  addItems: 'إضافة أصناف',
+  cancelled: 'إلغاء طلب',
   orderNumber: 'رقم الطلب',
   invoiceNumber: 'رقم الفاتورة',
   table: 'الطاولة',
   date: 'التاريخ',
-  cashier: 'الكاشier',
+  cashier: 'الكاشير',
   orderType: 'نوع الطلب',
   route: 'المسار',
   kitchenNotes: 'ملاحظات المطبخ',
+  itemNote: 'ملاحظة',
   item: 'الصنف',
   qty: 'الكمية',
   systemRef: 'مرجع النظام',

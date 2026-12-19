@@ -60,4 +60,35 @@ assert.equal(vm.scaled(21), 21);
 assert.equal(vm.scaled(14), 14);
 assert.equal(vm.scaled(11.5), 11.5);
 
+// Localized enums & 2-decimal monetary presentation
+const localized = buildReceiptViewModel({
+  ...basePayload,
+  order_type: 'takeaway',
+  payment_type: 'cash',
+  subtotal: 465,
+  discount: 46.5,
+  tax: 58.59,
+  total: 477.09,
+  paid: 477.09,
+});
+assert.equal(localized.orderContext, 'تيك أواي');
+assert.equal(localized.paymentSummary, 'نقدي');
+assert.equal(localized.formatCurrency(localized.subtotal), '465.00 ج.م');
+assert.equal(localized.formatCurrency(localized.discount), '46.50 ج.م');
+assert.equal(localized.formatCurrency(localized.tax), '58.59 ج.م');
+assert.equal(localized.formatCurrency(localized.total), '477.09 ج.م');
+
+const dineIn = buildReceiptViewModel({
+  ...basePayload,
+  order_type: 'dine_in',
+  table_name: 'طاولة 3',
+  payment_type: 'split',
+  payment_breakdown: [
+    { label: 'cash', amount: 100 },
+    { label: 'card', amount: 99.5 },
+  ],
+});
+assert.equal(dineIn.orderContext, 'صالة · طاولة 3');
+assert.equal(dineIn.paymentSummary, 'نقدي · بطاقة');
+
 console.log('buildReceiptViewModel.spec: ok');

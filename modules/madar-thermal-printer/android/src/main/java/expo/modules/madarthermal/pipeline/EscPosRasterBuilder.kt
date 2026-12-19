@@ -25,7 +25,8 @@ object EscPosRasterBuilder {
     parts.add(ESC.toByte()); parts.add(0x40)
     parts.add(ESC.toByte()); parts.add(0x33); parts.add(0x00)
     parts.addAll(rasterBody.toList())
-    parts.add(ESC.toByte()); parts.add(0x64); parts.add(0x05)
+    // Feed 8 lines (~24mm) so the final text/footer clears the 80mm/58mm auto-cutter cleanly (DEF-PRINT-004).
+    parts.add(ESC.toByte()); parts.add(0x64); parts.add(0x08)
     if (cut) {
       parts.add(GS.toByte()); parts.add(0x56); parts.add(0x00)
     }

@@ -15,14 +15,12 @@ type MetaRowProps = {
 
 export function PrintMetaRow({ label, value, valueLtr, fontSize }: MetaRowProps) {
   const lineHeight = useReceiptLineHeight();
-  const captureLite = useReceiptCaptureLite();
   if (!value?.trim()) return null;
   return (
     <View style={styles.metaRow}>
       <Text style={[styles.metaLabel, { fontSize, lineHeight: fontSize * lineHeight }]}>
         {label}
       </Text>
-      <View style={[styles.metaLeader, captureLite ? styles.metaLeaderLite : null]} />
       <Text
         style={[styles.metaValue, { fontSize, lineHeight: fontSize * lineHeight }]}
         numeric={valueLtr}
@@ -214,39 +212,30 @@ export function PrintReprintBanner({ text, fontSize }: ReprintBannerProps) {
 const styles = StyleSheet.create({
   metaRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'baseline',
-    marginBottom: 2,
+    gap: 8,
+    marginBottom: 4,
   },
   metaLabel: {
     color: designColors.black,
     fontWeight: '500',
   },
-  metaLeader: {
-    flex: 1,
-    borderBottomWidth: 1,
-    borderBottomColor: designColors.gray,
-    borderStyle: 'dotted',
-    marginHorizontal: 4,
-    marginBottom: 2,
-  },
-  metaLeaderLite: {
-    borderStyle: 'solid',
-  },
   metaValue: {
     color: designColors.black,
-    fontWeight: '500',
-    maxWidth: '62%',
+    fontWeight: '700',
+    maxWidth: '68%',
     ...textLtr,
   },
   orderHero: {
-    borderWidth: 1.5,
-    borderColor: designColors.dark,
-    borderRadius: 4,
-    backgroundColor: designColors.slate50,
-    paddingVertical: 4,
-    paddingHorizontal: 6,
+    borderWidth: 2.5,
+    borderColor: designColors.black,
+    borderRadius: 6,
+    backgroundColor: designColors.white,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
     alignItems: 'center',
-    marginBottom: 5,
+    marginBottom: 8,
   },
   orderHeroLite: {
     borderRadius: 0,
@@ -254,70 +243,67 @@ const styles = StyleSheet.create({
   },
   orderHeroLabel: {
     color: designColors.black,
-    fontWeight: '500',
+    fontWeight: '700',
     marginBottom: 2,
   },
   orderHeroValue: {
     color: designColors.black,
-    fontWeight: '500',
-    letterSpacing: 1.7,
+    fontWeight: '900',
+    letterSpacing: 1.2,
   },
   orderHeroValueLite: {
-    letterSpacing: 0,
+    letterSpacing: 0.5,
   },
   totalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
-    gap: 6,
-    marginBottom: 2,
+    gap: 8,
+    marginBottom: 4,
   },
   totalLabel: {
     color: designColors.black,
-    fontWeight: '500',
+    fontWeight: '700',
     flex: 1,
   },
   totalValue: {
     color: designColors.black,
-    fontWeight: '500',
+    fontWeight: '700',
     ...textLtr,
   },
   bold: {
-    fontWeight: '500',
+    fontWeight: '900',
   },
   grandTotalBox: {
-    borderWidth: 1.5,
-    borderColor: designColors.dark,
-    borderRadius: 4,
-    paddingVertical: 4,
-    paddingHorizontal: 5,
-    marginTop: 4,
-    marginBottom: 2,
+    borderTopWidth: 2.5,
+    borderBottomWidth: 2.5,
+    borderColor: designColors.black,
+    paddingVertical: 8,
+    paddingHorizontal: 2,
+    marginTop: 6,
+    marginBottom: 6,
   },
   grandTotalBoxLite: {
     borderRadius: 0,
   },
   divider: {
-    height: 1,
-    backgroundColor: designColors.dark,
-    marginVertical: 5,
+    height: 2,
+    backgroundColor: designColors.black,
+    marginVertical: 8,
   },
   sectionTitle: {
     color: designColors.black,
-    fontWeight: '500',
-    marginBottom: 3,
+    fontWeight: '800',
+    marginBottom: 4,
     textAlign: 'center',
   },
   logoWrap: {
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   documentTitle: {
     alignSelf: 'center',
-    borderWidth: 1,
-    borderColor: designColors.dark,
-    borderRadius: 3,
-    paddingHorizontal: 5,
+    paddingHorizontal: 8,
     paddingVertical: 2,
     marginTop: 4,
   },
@@ -326,22 +312,21 @@ const styles = StyleSheet.create({
   },
   documentTitleText: {
     color: designColors.black,
-    fontWeight: '500',
+    fontWeight: '800',
   },
   reprintBanner: {
-    borderWidth: 1,
-    borderColor: designColors.dark,
-    borderStyle: 'dashed',
-    paddingVertical: 3,
-    paddingHorizontal: 6,
+    borderWidth: 2,
+    borderColor: designColors.black,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: 8,
   },
   reprintBannerLite: {
     borderStyle: 'solid',
   },
   reprintText: {
     color: designColors.black,
-    fontWeight: '500',
+    fontWeight: '900',
   },
 });

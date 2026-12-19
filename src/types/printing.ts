@@ -97,7 +97,9 @@ export type ReceiptPrintPayload = {
   subtotal: number;
   discount: number;
   tax: number;
+  service_charge?: number;
   delivery_fee?: number;
+  loyalty_discount?: number;
   total: number;
   paid: number;
   change?: number;
@@ -135,6 +137,7 @@ export type KitchenTicketPayload = {
   system_ref?: string | null;
   items: KitchenTicketItem[];
   is_reprint?: boolean;
+  ticket_purpose?: 'new' | 'add_items' | 'cancel';
   ticket_type?: 'kitchen' | 'bar';
 };
 

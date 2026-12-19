@@ -205,14 +205,29 @@ function ReceiptPrintContentInner({ payload, paperWidth, onAssetsReady }: Props)
             fontSize={t.splitRow}
           />
         ) : null}
-        {vm.tax > 0 ? (
-          <PrintTotalRow label={vm.labels.tax} value={vm.formatCurrency(vm.tax)} fontSize={t.totals} />
+        {vm.serviceCharge > 0 ? (
+          <PrintTotalRow
+            label={vm.labels.serviceCharge}
+            value={vm.formatCurrency(vm.serviceCharge)}
+            fontSize={t.totals}
+          />
         ) : null}
         {vm.deliveryFee > 0 ? (
           <PrintTotalRow
             label={vm.labels.deliveryFee}
             value={vm.formatCurrency(vm.deliveryFee)}
             fontSize={t.totals}
+          />
+        ) : null}
+        {vm.tax > 0 ? (
+          <PrintTotalRow label={vm.labels.tax} value={vm.formatCurrency(vm.tax)} fontSize={t.totals} />
+        ) : null}
+        {vm.loyaltyDiscount > 0 ? (
+          <PrintTotalRow
+            label={vm.labels.loyaltyDiscount}
+            value={vm.formatCurrency(vm.loyaltyDiscount)}
+            fontSize={t.totals}
+            negative
           />
         ) : null}
         <PrintGrandTotalBox
@@ -333,72 +348,65 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     borderBottomWidth: 2,
-    borderBottomColor: designColors.dark,
-    paddingBottom: 5,
-    marginBottom: 5,
+    borderBottomColor: designColors.black,
+    paddingBottom: 8,
+    marginBottom: 8,
   },
   storeName: {
     color: designColors.black,
-    fontWeight: '500',
+    fontWeight: '900',
     textAlign: 'center',
-    letterSpacing: 0.34,
+    letterSpacing: 0.2,
   },
   headerNote: {
     color: designColors.black,
     fontWeight: '500',
     textAlign: 'center',
-    marginTop: 2,
+    marginTop: 3,
   },
   offline: {
     color: designColors.black,
     textAlign: 'center',
-    marginBottom: 4,
-    fontWeight: '500',
+    marginBottom: 6,
+    fontWeight: '800',
   },
   metaSection: {
-    marginBottom: 5,
+    marginBottom: 6,
   },
   metaCard: {
-    borderWidth: 1,
-    borderColor: designColors.darkBorder,
-    borderRadius: 4,
-    paddingTop: 4,
-    paddingHorizontal: 5,
-    paddingBottom: 5,
+    paddingTop: 2,
+    paddingHorizontal: 2,
+    paddingBottom: 4,
   },
   metaCardLite: {
     borderRadius: 0,
   },
   totals: {
-    marginTop: 4,
-    paddingTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: designColors.dark,
+    marginTop: 6,
+    paddingTop: 6,
   },
   notesBox: {
-    marginTop: 6,
-    paddingVertical: 4,
-    paddingHorizontal: 5,
-    borderWidth: 1,
-    borderColor: designColors.grayLight,
-    borderStyle: 'dashed',
-    borderRadius: 4,
+    marginTop: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: designColors.black,
   },
   notesBoxLite: {
-    borderStyle: 'solid',
     borderRadius: 0,
   },
   notes: {
     color: designColors.black,
-    fontWeight: '500',
+    fontWeight: '700',
   },
   footer: {
     alignItems: 'center',
-    marginTop: 6,
-    paddingTop: 5,
-    borderTopWidth: 1,
-    borderTopColor: designColors.grayLight,
-    borderStyle: 'dashed',
+    marginTop: 8,
+    paddingTop: 8,
+    paddingBottom: 12,
+    borderTopWidth: 1.5,
+    borderTopColor: designColors.black,
   },
   footerLite: {
     borderStyle: 'solid',
@@ -406,13 +414,13 @@ const styles = StyleSheet.create({
   footerText: {
     color: designColors.black,
     textAlign: 'center',
-    fontWeight: '500',
-    marginBottom: 2,
+    fontWeight: '700',
+    marginBottom: 3,
   },
   footerDev: {
     color: designColors.black,
     textAlign: 'center',
     fontWeight: '500',
-    marginTop: 4,
+    marginTop: 6,
   },
 });

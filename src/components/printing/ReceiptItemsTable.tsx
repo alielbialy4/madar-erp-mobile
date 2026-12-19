@@ -126,7 +126,7 @@ export function ReceiptItemsTable({
                       { fontSize: fontSize.lineExtra, lineHeight: fontSize.lineExtra * lineHeight },
                     ]}
                   >
-                    {group.group_title ? `${group.group_title}: ` : ''}
+                    + {group.group_title ? `${group.group_title}: ` : ''}
                     {opt.name}
                     {opt.applied_price && opt.applied_price > 0
                       ? ` (+${formatCurrency(opt.applied_price)})`
@@ -134,6 +134,16 @@ export function ReceiptItemsTable({
                   </Text>
                 )),
               )}
+              {item.notes?.trim() ? (
+                <Text
+                  style={[
+                    styles.lineNote,
+                    { fontSize: fontSize.lineExtra, lineHeight: fontSize.lineExtra * lineHeight },
+                  ]}
+                >
+                  {labels.itemNote}: {item.notes.trim()}
+                </Text>
+              ) : null}
               {(item.discount ?? 0) > 0 ? (
                 <Text
                   style={[
@@ -145,13 +155,13 @@ export function ReceiptItemsTable({
                 </Text>
               ) : null}
             </View>
-            <Cell width={cols[1]} fontSize={fontSize.moneyCell} align="center">
+            <Cell width={cols[1]} fontSize={fontSize.moneyCell} align="center" numeric>
               {item.quantity}
             </Cell>
             <Cell width={cols[2]} fontSize={fontSize.moneyCell} align="center" numeric>
               {formatCurrency(item.unit_price)}
             </Cell>
-            <Cell width={cols[3]} fontSize={fontSize.moneyCell} align="center" numeric>
+            <Cell width={cols[3]} fontSize={fontSize.moneyCell} align="left" numeric>
               {formatCurrency(item.line_total ?? 0)}
             </Cell>
           </View>
@@ -163,56 +173,63 @@ export function ReceiptItemsTable({
 
 const styles = StyleSheet.create({
   section: {
-    marginTop: 2,
-    paddingTop: 4,
+    marginTop: 6,
+    paddingTop: 6,
     borderTopWidth: 2,
-    borderTopColor: designColors.dark,
+    borderTopColor: designColors.black,
   },
   sectionTitle: {
     color: designColors.black,
-    fontWeight: '500',
-    textAlign: 'center',
-    marginBottom: 3,
+    fontWeight: '800',
+    textAlign: appTextAlignStart,
+    marginBottom: 4,
   },
   table: {
-    borderWidth: 1,
-    borderColor: designColors.darkBorder,
     marginBottom: 4,
   },
   row: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     borderBottomWidth: 1,
-    borderBottomColor: designColors.darkBorder,
+    borderBottomColor: designColors.black,
+    paddingVertical: 5,
   },
   headerRow: {
-    backgroundColor: designColors.graySoft,
+    borderBottomWidth: 2,
+    borderBottomColor: designColors.black,
+    paddingVertical: 4,
   },
   cell: {
-    borderRightWidth: 1,
-    borderRightColor: designColors.darkBorder,
-    paddingVertical: 2,
-    paddingHorizontal: 1,
+    paddingHorizontal: 2,
     minHeight: 0,
   },
   cellText: {
     color: designColors.black,
-    fontWeight: '500',
+    fontWeight: '700',
   },
   itemName: {
     color: designColors.black,
-    fontWeight: '400',
+    fontWeight: '800',
     textAlign: appTextAlignStart,
   },
   lineDesc: {
     color: designColors.black,
     fontWeight: '500',
     textAlign: appTextAlignStart,
-    marginTop: 1,
+    marginTop: 2,
   },
   lineExtra: {
     color: designColors.black,
     fontWeight: '500',
     textAlign: appTextAlignStart,
-    marginTop: 1,
+    paddingStart: 6,
+    marginTop: 2,
+  },
+  lineNote: {
+    color: designColors.black,
+    fontWeight: '700',
+    textAlign: appTextAlignStart,
+    paddingStart: 6,
+    marginTop: 2,
   },
 });

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow, rtlDirection, textStart } from '@/constants/layout';
@@ -8,18 +8,15 @@ import type { AppColors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
-import { useBranchStore } from '@/store/branchStore';
 import { POS_HOLD_CARTS_ENABLED } from '@/constants/posFeatures';
 import { backArrowIcon } from '@/utils/rtl';
 import {
   PosOnlineChip,
   PosShiftChip,
   posHeaderElevation,
-  usePosHeaderBarStyle,
 } from '@/components/pos/posHeaderUi';
 import { HeaderEndTools } from '@/components/layout/header';
 import { BranchSwitcher } from '@/components/layout/BranchSwitcher';
-import { PosHeaderMetaRow } from './PosHeaderMetaRow';
 import { useNavShell } from '@/navigation/NavShellContext';
 import { useImmersiveStore } from '@/store/immersiveStore';
 
@@ -47,33 +44,39 @@ type MenuAction = {
   label: string;
   icon: keyof typeof MaterialIcons.glyphMap;
   onPress?: () => void;
+  destructive?: boolean;
 };
 
-function QuickAction({
+function PrimaryCommandButton({
   label,
   icon,
   onPress,
-  accent,
+  primary,
+  disabled,
 }: {
   label: string;
   icon: keyof typeof MaterialIcons.glyphMap;
   onPress?: () => void;
-  accent?: boolean;
+  primary?: boolean;
+  disabled?: boolean;
 }) {
   const c = useColors();
   const styles = useMemo(() => createStyles(c), [c]);
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       style={({ pressed }) => [
-        styles.quickActionBtn,
-        accent && styles.quickActionAccent,
-        pressed && { opacity: 0.85 },
+        styles.commandBtn,
+        primary && styles.commandBtnPrimary,
+        disabled && styles.commandBtnDisabled,
+        pressed && !disabled && { opacity: 0.85 },
       ]}
       accessibilityRole="button"
+      accessibilityLabel={label}
     >
-      <MaterialIcons name={icon} size={16} color={accent ? c.onPrimary : c.text} />
-      <Text style={[styles.quickActionLabel, accent && styles.quickActionLabelAccent]} numberOfLines={1}>
+      <MaterialIcons name={icon} size={17} color={primary ? c.onPrimary : c.text} />
+      <Text style={[styles.commandLabel, primary && styles.commandLabelPrimary]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -85,7 +88,6 @@ export function PosTabletTopBar({
   hasShift = false,
   cashierName,
   registerLabel,
-  lastSyncedLabel,
   onExitPos,
   onSaveHoldCart,
   onOpenHoldCarts,
@@ -98,38 +100,64 @@ export function PosTabletTopBar({
   onOpenDrawer,
   openDrawerBusy = false,
 }: Props) {
-  const activeBranch = useBranchStore((s) => s.activeBranch);
-  const viewMode = useBranchStore((s) => s.viewMode);
   const c = useColors();
-  const bar = usePosHeaderBarStyle();
   const styles = useMemo(() => createStyles(c), [c]);
   const [menuOpen, setMenuOpen] = useState(false);
   const { navigate } = useNavShell();
   const immersive = useImmersiveStore((s) => s.enabled);
 
-  const branchLabel = viewMode === 'global' ? 'كل الفروع' : activeBranch?.name ?? 'بدون فرع';
-
-  const menuActions = useMemo(() => {
-    const items: MenuAction[] = [];
-    if (onShiftSummary) items.push({ key: 'summary', label: 'ملخص الوردية', icon: 'summarize', onPress: onShiftSummary });
-    if (onCloseRegisterSession) {
-      items.push({ key: 'close-register', label: 'إغلاق جلسة نقطة البيع', icon: 'point-of-sale', onPress: onCloseRegisterSession });
+  // Secondary & destructive operations live in the overflow menu so the command bar
+  // stays single-row and cashiers cannot accidentally tap Close Shift mid-rush.
+  const { secondaryActions, destructiveActions } = useMemo(() => {
+    const secondary: MenuAction[] = [];
+    const destructive: MenuAction[] = [];
+    if (onShiftSummary) {
+      secondary.push({ key: 'summary', label: 'ملخص الوردية', icon: 'summarize', onPress: onShiftSummary });
     }
-    if (onCloseShift) items.push({ key: 'close', label: 'إغلاق الوردية', icon: 'logout', onPress: onCloseShift });
-    if (onOpenPendingTakeaways) items.push({ key: 'pending-takeaways', label: 'طلبات السفري', icon: 'takeout-dining', onPress: onOpenPendingTakeaways });
-    if (onCashMovement) items.push({ key: 'cash', label: 'حركة نقدية', icon: 'payments', onPress: onCashMovement });
-    return items;
+    if (onCashMovement) {
+      secondary.push({ key: 'cash', label: 'حركة نقدية', icon: 'payments', onPress: onCashMovement });
+    }
+    if (onOpenPendingTakeaways) {
+      secondary.push({
+        key: 'pending-takeaways',
+        label: 'طلبات السفري المعلقة',
+        icon: 'takeout-dining',
+        onPress: onOpenPendingTakeaways,
+      });
+    }
+    if (onCloseRegisterSession) {
+      destructive.push({
+        key: 'close-register',
+        label: 'إغلاق جلسة نقطة البيع',
+        icon: 'point-of-sale',
+        onPress: onCloseRegisterSession,
+        destructive: true,
+      });
+    }
+    if (onCloseShift) {
+      destructive.push({
+        key: 'close',
+        label: 'إغلاق الوردية',
+        icon: 'logout',
+        onPress: onCloseShift,
+        destructive: true,
+      });
+    }
+    return { secondaryActions: secondary, destructiveActions: destructive };
   }, [onCashMovement, onCloseRegisterSession, onCloseShift, onOpenPendingTakeaways, onShiftSummary]);
 
-  const toolbarActions = useMemo(() => {
+  const primaryActions = useMemo(() => {
     const items: {
       key: string;
       label: string;
       icon: keyof typeof MaterialIcons.glyphMap;
       onPress?: () => void;
-      accent?: boolean;
+      primary?: boolean;
+      disabled?: boolean;
     }[] = [];
-    if (onOpenTables) items.push({ key: 'tables', label: 'الطاولات', icon: 'table-restaurant', onPress: onOpenTables, accent: true });
+    if (onOpenTables) {
+      items.push({ key: 'tables', label: 'الطاولات', icon: 'table-restaurant', onPress: onOpenTables, primary: true });
+    }
     if (onOpenHoldCarts && POS_HOLD_CARTS_ENABLED) {
       items.push({ key: 'hold-list', label: 'السلات', icon: 'inventory-2', onPress: onOpenHoldCarts });
     }
@@ -139,85 +167,114 @@ export function PosTabletTopBar({
     if (onOpenDrawer) {
       items.push({
         key: 'drawer',
-        label: 'فتح الدرج',
+        label: 'الدرج',
         icon: 'account-balance-wallet',
         onPress: openDrawerBusy ? undefined : onOpenDrawer,
+        disabled: openDrawerBusy,
       });
     }
-    if (onShiftSummary) items.push({ key: 'summary', label: 'ملخص الوردية', icon: 'summarize', onPress: onShiftSummary });
-    if (onCloseShift) items.push({ key: 'close', label: 'إغلاق الوردية', icon: 'logout', onPress: onCloseShift });
     return items;
-  }, [onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseShift, onOpenTables, onOpenHoldCarts, onSaveHoldCart]);
+  }, [onOpenDrawer, openDrawerBusy, onOpenTables, onOpenHoldCarts, onSaveHoldCart]);
+
+  const operatorSummary = useMemo(() => {
+    const parts = [registerLabel?.trim(), cashierName?.trim()].filter(Boolean);
+    return parts.join(' · ');
+  }, [cashierName, registerLabel]);
 
   if (immersive) return null;
+
+  const hasOverflow = secondaryActions.length > 0 || destructiveActions.length > 0;
 
   return (
     <>
       <View style={[styles.bar, rtlDirection]}>
-        <Pressable onPress={onExitPos} style={styles.exitBtn} accessibilityRole="button" accessibilityLabel="خروج من نقطة البيع">
-          <MaterialIcons name={backArrowIcon()} size={20} color={c.danger} />
-        </Pressable>
+        {/* Zone A — Operational Identity */}
+        <View style={[styles.zoneIdentity, rtlDirection]}>
+          <Pressable
+            onPress={onExitPos}
+            style={({ pressed }) => [styles.exitBtn, pressed && { opacity: 0.8 }]}
+            accessibilityRole="button"
+            accessibilityLabel="خروج من نقطة البيع"
+          >
+            <MaterialIcons name={backArrowIcon()} size={20} color={c.danger} />
+          </Pressable>
 
-        <View style={styles.branchSlot}>
-          <BranchSwitcher density="pill" />
-        </View>
-
-        <View style={styles.main}>
-          <View style={styles.center}>
-            <View style={styles.centerTop}>
-              <View style={styles.chips}>
-                <PosShiftChip active={hasShift} label={shiftLabel} />
-                <PosOnlineChip compact />
-              </View>
-            </View>
-            <PosHeaderMetaRow
-              cashierName={cashierName}
-              registerLabel={registerLabel}
-              lastSyncedLabel={lastSyncedLabel}
-              compact
-            />
+          <View style={styles.branchSlot}>
+            <BranchSwitcher density="pill" />
           </View>
 
-          {toolbarActions.length > 0 ? (
-            <View style={styles.actionsWrap}>
-              <View style={[styles.actionsRow, rtlDirection]}>
-                {toolbarActions.map((action) => (
-                  <QuickAction
-                    key={action.key}
-                    label={action.label}
-                    icon={action.icon}
-                    onPress={action.onPress}
-                    accent={action.accent}
-                  />
-                ))}
+          <View style={[styles.statusCluster, rtlDirection]}>
+            <PosShiftChip active={hasShift} label={shiftLabel} />
+            <PosOnlineChip
+              compact
+              onPress={() => navigate({ kind: 'more', screen: 'SyncStatus' })}
+            />
+            {operatorSummary ? (
+              <View style={styles.operatorPill}>
+                <MaterialIcons name="person-outline" size={14} color={c.textMuted} />
+                <Text style={styles.operatorText} numberOfLines={1} translate={false}>
+                  {operatorSummary}
+                </Text>
               </View>
-            </View>
-          ) : null}
+            ) : null}
+          </View>
         </View>
 
-        <HeaderEndTools
-          onNavigate={navigate}
-          compact
-          showLabels={false}
-          showSeparators={false}
-          include={{ search: false, language: false, fullscreen: false, notifications: true }}
-        />
-
-        {menuActions.length > 0 ? (
-          <Pressable onPress={() => setMenuOpen(true)} style={styles.menuBtn} accessibilityLabel="إجراءات إضافية">
-            <MaterialIcons name="more-vert" size={22} color={c.text} />
-          </Pressable>
+        {/* Zone B — Primary Cashier Actions */}
+        {primaryActions.length > 0 ? (
+          <View style={[styles.zoneActions, rtlDirection]}>
+            {primaryActions.map((action) => (
+              <PrimaryCommandButton
+                key={action.key}
+                label={action.label}
+                icon={action.icon}
+                onPress={action.onPress}
+                primary={action.primary}
+                disabled={action.disabled}
+              />
+            ))}
+          </View>
         ) : null}
+
+        {/* Zone C — Secondary & Utility Controls */}
+        <View style={[styles.zoneUtility, rtlDirection]}>
+          <HeaderEndTools
+            onNavigate={navigate}
+            compact
+            showLabels={false}
+            showSeparators={false}
+            include={{
+              search: false,
+              language: false,
+              fullscreen: false,
+              sync: false,
+              user: false,
+              notifications: true,
+              theme: true,
+            }}
+          />
+
+          {hasOverflow ? (
+            <Pressable
+              onPress={() => setMenuOpen(true)}
+              style={({ pressed }) => [styles.menuBtn, pressed && { opacity: 0.8 }]}
+              accessibilityRole="button"
+              accessibilityLabel="إجراءات إضافية"
+            >
+              <MaterialIcons name="more-vert" size={22} color={c.text} />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
         <Pressable style={styles.menuBackdrop} onPress={() => setMenuOpen(false)}>
           <View style={[styles.menuSheet, rtlDirection]}>
-            <Text style={styles.menuTitle}>إجراءات إضافية</Text>
-            {menuActions.map((action) => (
+            <Text style={styles.menuTitle}>إجراءات الوردية ونقطة البيع</Text>
+            {secondaryActions.map((action) => (
               <Pressable
                 key={action.key}
-                style={styles.menuRow}
+                style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowPressed]}
                 onPress={() => {
                   setMenuOpen(false);
                   action.onPress?.();
@@ -225,6 +282,22 @@ export function PosTabletTopBar({
               >
                 <MaterialIcons name={action.icon} size={20} color={c.text} />
                 <Text style={styles.menuRowLabel}>{action.label}</Text>
+              </Pressable>
+            ))}
+            {secondaryActions.length > 0 && destructiveActions.length > 0 ? (
+              <View style={styles.menuDivider} />
+            ) : null}
+            {destructiveActions.map((action) => (
+              <Pressable
+                key={action.key}
+                style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowPressed]}
+                onPress={() => {
+                  setMenuOpen(false);
+                  action.onPress?.();
+                }}
+              >
+                <MaterialIcons name={action.icon} size={20} color={c.danger} />
+                <Text style={[styles.menuRowLabel, styles.menuRowDanger]}>{action.label}</Text>
               </Pressable>
             ))}
           </View>
@@ -239,110 +312,136 @@ function createStyles(c: AppColors) {
     bar: {
       ...flexRow,
       alignItems: 'center',
-      gap: spacing.xs,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.sm,
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs + 2,
       backgroundColor: c.surfaceHeader ?? c.surface,
       borderBottomWidth: 1,
       borderBottomColor: c.borderSubtle,
       minHeight: 60,
-      overflow: 'hidden',
       ...posHeaderElevation(c),
     },
-    branchSlot: { flexShrink: 0, overflow: 'hidden' },
-    main: {
-      flex: 1,
+    zoneIdentity: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.sm,
+      flexShrink: 1,
       minWidth: 0,
+    },
+    branchSlot: {
+      flexShrink: 1,
+      maxWidth: 215,
       overflow: 'hidden',
+    },
+    statusCluster: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.xs + 2,
+      flexShrink: 1,
+      minWidth: 0,
+    },
+    operatorPill: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: 4,
+      height: 28,
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.pill,
+      backgroundColor: c.background,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      maxWidth: 180,
+      flexShrink: 1,
+    },
+    operatorText: {
+      ...textStart,
+      fontSize: typography.caption,
+      fontFamily: fonts.medium,
+      color: c.textMuted,
+      flexShrink: 1,
+    },
+    zoneActions: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.xs + 2,
+      flexShrink: 0,
+    },
+    zoneUtility: {
       ...flexRow,
       alignItems: 'center',
       gap: spacing.xs,
-    },
-    actionsWrap: {
-      flex: 1,
-      minWidth: 0,
-    },
-    actionsScroll: {
-      flex: 1,
-      minWidth: 0,
-    },
-    actionsRow: {
-      ...flexRow,
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      gap: 4,
-      paddingVertical: 2,
-      paddingHorizontal: 2,
+      flexShrink: 0,
     },
     exitBtn: {
-      width: 40,
-      height: 40,
+      width: 42,
+      height: 42,
       borderRadius: radius.control,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.danger,
+      backgroundColor: c.softDanger,
+      borderWidth: 1,
+      borderColor: c.softDangerBorder,
       flexShrink: 0,
     },
-    center: { flexShrink: 0, minWidth: 110, overflow: 'hidden', gap: 4, justifyContent: 'center' },
-    centerTop: { ...flexRow, alignItems: 'center', gap: 4 },
-    chips: { ...flexRow, alignItems: 'center', gap: 4, flexShrink: 0 },
-    quickActionBtn: {
+    commandBtn: {
       ...flexRow,
       alignItems: 'center',
-      gap: 3,
-      height: 28,
-      paddingHorizontal: spacing.xs + 1,
-      borderRadius: radius.pill,
+      justifyContent: 'center',
+      gap: 6,
+      height: 40,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.control,
       backgroundColor: c.background,
       borderWidth: 1,
       borderColor: c.border,
       flexShrink: 0,
     },
-    quickActionAccent: {
-      backgroundColor: c.primary,
-      borderColor: c.primary,
+    commandBtnPrimary: {
+      backgroundColor: c.signatureNavy,
+      borderColor: c.signatureNavy,
     },
-    quickActionLabel: {
+    commandBtnDisabled: {
+      opacity: 0.5,
+    },
+    commandLabel: {
       ...textStart,
-      fontSize: typography.caption,
+      fontSize: typography.small,
       fontFamily: fonts.bold,
       fontWeight: '700',
       color: c.text,
     },
-    quickActionLabelAccent: {
+    commandLabelPrimary: {
       color: c.onPrimary,
     },
     menuBtn: {
-      width: 40,
-      height: 40,
+      width: 42,
+      height: 42,
       borderRadius: radius.control,
-      backgroundColor: c.surface,
+      backgroundColor: c.background,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.borderSubtle,
       flexShrink: 0,
     },
     menuBackdrop: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.35)',
+      backgroundColor: 'rgba(16,22,50,0.35)',
       justifyContent: 'flex-start',
       alignItems: 'flex-end',
       paddingTop: 64,
       paddingHorizontal: spacing.lg,
     },
     menuSheet: {
-      minWidth: 220,
+      minWidth: 248,
       backgroundColor: c.surface,
       borderRadius: radius.sheet,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.borderSubtle,
       paddingVertical: spacing.sm,
-      gap: spacing.xs,
       ...Platform.select({
-        ios: { shadowColor: c.shadow, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 24 },
+        ios: { shadowColor: c.shadow, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.16, shadowRadius: 24 },
         android: { elevation: 8 },
         default: {},
       }),
@@ -351,12 +450,36 @@ function createStyles(c: AppColors) {
       ...textStart,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.xs,
-      color: c.textMuted,
-      fontSize: typography.tiny,
+      color: c.textCaption,
+      fontSize: typography.caption,
       fontFamily: fonts.bold,
       fontWeight: '700',
     },
-    menuRow: { ...flexRow, alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-    menuRowLabel: { ...textStart, color: c.text, fontSize: typography.body, fontFamily: fonts.medium, fontWeight: '600' },
+    menuDivider: {
+      height: 1,
+      backgroundColor: c.borderSubtle,
+      marginVertical: spacing.xs,
+    },
+    menuRow: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.sm,
+      minHeight: 46,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    menuRowPressed: {
+      backgroundColor: c.surfaceMuted,
+    },
+    menuRowLabel: {
+      ...textStart,
+      color: c.text,
+      fontSize: typography.body,
+      fontFamily: fonts.bold,
+      fontWeight: '700',
+    },
+    menuRowDanger: {
+      color: c.danger,
+    },
   });
 }

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
@@ -9,11 +9,13 @@ import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useNetworkStore } from '@/store/networkStore';
+import { usePosStore } from '@/store/posStore';
+import { numberText } from '@/utils/format';
 
 export function posHeaderElevation(c: AppColors) {
   return Platform.select({
-    ios: { shadowColor: c.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8 },
-    android: { elevation: 3 },
+    ios: { shadowColor: c.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8 },
+    android: { elevation: 2 },
     default: {},
   });
 }
@@ -40,30 +42,68 @@ export function PosBranchMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
   );
 }
 
-const FRONT_ONLINE_SOLID = '#15803D';
-const FRONT_SOLID_FG = '#FFFFFF';
-const FRONT_SOLID_DOT = 'rgba(255,255,255,0.9)';
-
-export function PosOnlineChip({ compact }: { compact?: boolean }) {
+export function PosOnlineChip({
+  compact,
+  onPress,
+}: {
+  compact?: boolean;
+  onPress?: () => void;
+}) {
   const c = useColors();
   const isOnline = useNetworkStore((s) => s.isOnline);
+  const pendingCount = usePosStore((s) => s.pendingOrders.length);
   const styles = useMemo(() => createChipStyles(c), [c]);
-  return (
+
+  const isPendingSync = isOnline && pendingCount > 0;
+  const label = !isOnline
+    ? pendingCount > 0
+      ? `أوفلاين · ${numberText(pendingCount)}`
+      : 'غير متصل'
+    : isPendingSync
+      ? `متصل · ${numberText(pendingCount)} للمزامنة`
+      : 'متصل';
+
+  const toneStyle = !isOnline
+    ? styles.chipOffline
+    : isPendingSync
+      ? styles.chipPendingSync
+      : styles.chipOnline;
+  const iconColor = !isOnline
+    ? c.danger
+    : isPendingSync
+      ? c.warning
+      : c.success;
+  const textStyle = !isOnline
+    ? styles.chipTextOffline
+    : isPendingSync
+      ? styles.chipTextPending
+      : styles.chipTextOnline;
+
+  const content = (
     <View
       accessibilityRole="text"
-      style={[styles.chip, isOnline ? styles.chipOnline : styles.chipOffline, compact && styles.chipCompact]}
+      style={[styles.chip, toneStyle, compact && styles.chipCompact]}
     >
-      <View style={[styles.dot, { backgroundColor: FRONT_SOLID_DOT }]} />
+      <View style={[styles.dot, { backgroundColor: iconColor }]} />
       <MaterialIcons
-        name={isOnline ? 'wifi' : 'wifi-off'}
-        size={compact ? 12 : 13}
-        color={FRONT_SOLID_FG}
+        name={!isOnline ? 'wifi-off' : isPendingSync ? 'sync' : 'wifi'}
+        size={compact ? 13 : 14}
+        color={iconColor}
       />
-      <Text style={[styles.chipText, styles.chipTextSolid]} numberOfLines={1}>
-        {isOnline ? 'متصل' : 'غير متصل'}
+      <Text style={[styles.chipText, textStyle]} numberOfLines={1}>
+        {label}
       </Text>
     </View>
   );
+
+  if (onPress) {
+    return (
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+        {content}
+      </Pressable>
+    );
+  }
+  return content;
 }
 
 export function PosShiftChip({ active, label }: { active: boolean; label: string }) {
@@ -76,7 +116,10 @@ export function PosShiftChip({ active, label }: { active: boolean; label: string
         size={13}
         color={active ? c.success : c.warning}
       />
-      <Text style={[styles.chipText, active ? styles.chipTextShiftOpen : styles.chipTextShiftClosed]} numberOfLines={1}>
+      <Text
+        style={[styles.chipText, active ? styles.chipTextShiftOpen : styles.chipTextShiftClosed]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
     </View>
@@ -89,20 +132,24 @@ function createChipStyles(c: AppColors) {
       ...flexRow,
       alignItems: 'center',
       gap: 5,
-      height: 26,
-      paddingHorizontal: 9,
-      borderRadius: 999,
+      height: 30,
+      paddingHorizontal: 10,
+      borderRadius: radius.pill,
       borderWidth: 1,
-      maxWidth: 148,
+      maxWidth: 176,
     },
-    chipCompact: { height: 24, paddingHorizontal: 8, gap: 4 },
+    chipCompact: { height: 28, paddingHorizontal: 9, gap: 4 },
     chipOnline: {
-      backgroundColor: FRONT_ONLINE_SOLID,
-      borderColor: 'transparent',
+      backgroundColor: c.softSuccess,
+      borderColor: c.softSuccessBorder,
+    },
+    chipPendingSync: {
+      backgroundColor: c.softWarning,
+      borderColor: c.softWarningBorder,
     },
     chipOffline: {
-      backgroundColor: c.danger,
-      borderColor: 'transparent',
+      backgroundColor: c.softDanger,
+      borderColor: c.softDangerBorder,
     },
     chipShiftOpen: {
       backgroundColor: c.softSuccess,
@@ -113,8 +160,10 @@ function createChipStyles(c: AppColors) {
       borderColor: c.softWarningBorder,
     },
     dot: { width: 7, height: 7, borderRadius: 3.5 },
-    chipText: { fontSize: 11, fontFamily: fonts.bold, fontWeight: '700' },
-    chipTextSolid: { color: FRONT_SOLID_FG },
+    chipText: { fontSize: typography.caption, fontFamily: fonts.bold, fontWeight: '700' },
+    chipTextOnline: { color: c.success },
+    chipTextPending: { color: c.warning },
+    chipTextOffline: { color: c.danger },
     chipTextShiftOpen: { color: c.success },
     chipTextShiftClosed: { color: c.warning },
   });

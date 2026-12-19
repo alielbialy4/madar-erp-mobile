@@ -122,13 +122,7 @@ export function PosTopBar({
           <BranchSwitcher density="icon" />
         </View>
 
-        {width < 360 ? (
-        <View style={{ ...flexRow, alignItems: 'center', paddingTop: 2 }}>
-          <PosShiftChip active={hasShift} label={shiftLabel} />
-        </View>
-      ) : null}
-
-      {!compact ? (
+        {!compact ? (
           <View style={styles.identity}>
             <Text style={bar.title} numberOfLines={1}>نقطة البيع</Text>
             <Text style={bar.branchName} numberOfLines={1}>
@@ -149,7 +143,15 @@ export function PosTopBar({
           compact
           showLabels={false}
           showSeparators={false}
-          include={{ search: false, language: false, theme: false, fullscreen: false, user: false, notifications: true }}
+          include={{
+            search: false,
+            language: false,
+            theme: false,
+            fullscreen: false,
+            user: false,
+            sync: compact,
+            notifications: true,
+          }}
         />
 
         {menuActions.length > 0 ? (

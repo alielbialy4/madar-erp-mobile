@@ -96,12 +96,7 @@ export function PosFlexGrid<T>({
           return (
             <View key={keyExtractor(item, itemIndex)} style={tileWidth ? styles.cell : styles.cellFlex}>
               {cell}
-              {row.length < safeCols
-          ? Array.from({ length: safeCols - row.length }).map((_, spacerIdx) => (
-              <View key={`spacer-${rowIndex}-${spacerIdx}`} style={styles.cell} />
-            ))
-          : null}
-      </View>
+            </View>
           );
         })}
         {row.length < safeCols
@@ -145,8 +140,8 @@ export function posGridColumns(containerWidth: number, tablet: boolean): number 
     if (containerWidth >= 600) return 3;
     return 2;
   }
-  if (containerWidth >= 1120) return 5;
-  if (containerWidth >= 840) return 4;
-  if (containerWidth >= 600) return 3;
+  if (containerWidth >= 1160) return 5;
+  if (containerWidth >= 780) return 4;
+  if (containerWidth >= 540) return 3;
   return 2;
 }

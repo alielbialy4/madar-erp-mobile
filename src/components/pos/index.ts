@@ -3,6 +3,7 @@ export { PosTopBar } from './PosTopBar';
 export { PosTabletTopBar } from './PosTabletTopBar';
 export { PosTabletSplit } from './PosTabletSplit';
 export { PosFlexGrid, posGridColumns } from './PosFlexGrid';
+export { PosProductCard } from './PosProductCard';
 export { PosCatalogPanel } from './PosCatalogPanel';
 export { PosOrderPanel } from './PosOrderPanel';
 export {

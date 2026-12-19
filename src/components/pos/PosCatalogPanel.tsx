@@ -3,192 +3,28 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 're
 import { Image } from 'expo-image';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { PosFlexGrid, posGridColumns } from '@/components/pos/PosFlexGrid';
+import { PosProductCard } from '@/components/pos/PosProductCard';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppBadge, AppButton, AppSearchField } from '@/components/ui';
+import { AppButton, AppSearchField } from '@/components/ui';
 import { AppEmptyState } from '@/components/feedback';
-import { flexRow, rtlDirection, textLtr, textStart, appWritingDirection } from '@/constants/layout';
+import { flexRow, rtlDirection, textStart, appWritingDirection } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 import type { AppColors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import type { Product } from '@/types/api';
-import { money, numberText } from '@/utils/format';
-import { priceDefiningRange, unitSellingPrice } from '@/utils/posUnitPrice';
-import { channelUnitPriceFromProduct } from '@/utils/salesChannelPricing';
+import { numberText } from '@/utils/format';
 import { resolveMediaUrl } from '@/utils/media';
 import { buildCategoryThumbnailMap } from '@/utils/posCatalogMedia';
 import { chevronForwardIcon } from '@/utils/rtl';
 import { usePosStore } from '@/store/posStore';
 import { useNetworkStore } from '@/store/networkStore';
 import { SalesChannelChips } from '@/components/pos/SalesChannelChips';
-import {
-  resolvePosProductAvailability,
-  type PosAvailabilityTone,
-} from '@/utils/posProductAvailability';
 
 type CategoryItem = { id: string; name: string; image?: string | null };
 
-function availabilityColors(tone: PosAvailabilityTone, c: AppColors) {
-  switch (tone) {
-    case 'success':
-      return { bg: c.softSuccess, border: c.softSuccessBorder, fg: c.success };
-    case 'warning':
-      return { bg: c.softWarning, border: c.softWarningBorder, fg: c.warning };
-    case 'danger':
-      return { bg: c.softDanger, border: c.softDangerBorder, fg: c.danger };
-    case 'info':
-      return { bg: c.softInfo, border: c.softInfoBorder, fg: c.info };
-    default:
-      return { bg: c.surfaceMuted, border: c.borderSubtle, fg: c.textMuted };
-  }
-}
-
 type CatalogStyles = ReturnType<typeof createStyles>;
-
-const ProductTile = React.memo(function ProductTile({
-  product,
-  inCart,
-  isOnline,
-  styles,
-  colors,
-  salesChannelId,
-  onPress,
-}: {
-  product: Product;
-  inCart: number;
-  isOnline: boolean;
-  styles: CatalogStyles;
-  colors: AppColors;
-  salesChannelId?: string | null;
-  onPress: (product: Product) => void;
-}) {
-  const availability = resolvePosProductAvailability(product, isOnline);
-  const availPalette = availabilityColors(availability.tone, colors);
-  const hasOptions = Boolean(product.option_groups?.some((group) => group.options?.length));
-  const hasVariants = Boolean(product.variants?.length);
-  const channelPrepared = !salesChannelId || Boolean(product.sales_channel_pricing?.[salesChannelId]?.token);
-  const priceRange = salesChannelId ? null : priceDefiningRange(product);
-  const displayPrice = !channelPrepared
-    ? 'غير مسعّر للقناة'
-    : priceRange
-      ? priceRange.min === priceRange.max
-        ? money(priceRange.min)
-        : `من ${money(priceRange.min)}`
-      : money(
-          salesChannelId
-            ? channelUnitPriceFromProduct(product, salesChannelId)
-            : unitSellingPrice(product),
-        );
-  const thumb = resolveMediaUrl(product.image);
-  const selected = inCart > 0;
-  const accentOrange = colors.brandAccent ?? colors.primary;
-
-  return (
-    <Pressable
-      onPress={() => (channelPrepared ? onPress(product) : undefined)}
-      disabled={!channelPrepared}
-      style={({ pressed }) => [
-        styles.productTile,
-        selected && { borderColor: accentOrange, borderWidth: 1.5, backgroundColor: colors.softPrimary },
-        !channelPrepared && styles.productTileDisabled,
-        availability.unavailable && !selected && styles.productTileUnavailable,
-        pressed && channelPrepared && styles.pressed,
-      ]}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !channelPrepared }}
-      accessibilityLabel={`${product.name}، ${displayPrice}، ${availability.label}${selected ? `، ${numberText(inCart)} مختار` : ''}`}
-    >
-      {thumb ? (
-        <View style={styles.productMediaPhoto}>
-          <Image source={{ uri: thumb }} style={styles.productThumb} contentFit="cover" recyclingKey={thumb} />
-          {selected ? (
-            <View style={[styles.selectedBadgeOverlay, { backgroundColor: accentOrange }]}>
-              <MaterialIcons name="shopping-cart" size={12} color={colors.onPrimary} />
-              <Text style={[styles.selectedBadgeText, { color: colors.onPrimary }]}>
-                {numberText(inCart)}× مختار
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      ) : (
-        <View style={[styles.productHeaderStrip, selected && styles.productHeaderStripSelected]}>
-          <View
-            style={[
-              styles.productMonogramBadge,
-              { backgroundColor: selected ? accentOrange : colors.signatureNavy },
-            ]}
-          >
-            <Text style={[styles.productLetter, { color: colors.onPrimary }]} translate={false}>
-              {product.name.trim().charAt(0) || 'م'}
-            </Text>
-          </View>
-          {selected ? (
-            <View style={[styles.selectedBadgeInline, { backgroundColor: accentOrange }]}>
-              <MaterialIcons name="shopping-cart" size={12} color={colors.onPrimary} />
-              <Text style={[styles.selectedBadgeText, { color: colors.onPrimary }]}>
-                {numberText(inCart)}× مختار
-              </Text>
-            </View>
-          ) : hasOptions || hasVariants ? (
-            <AppBadge label={hasVariants ? 'أحجام' : 'خيارات'} tone="neutral" />
-          ) : null}
-        </View>
-      )}
-
-      <View style={styles.productBody}>
-        <Text style={styles.productName} numberOfLines={2} translate={false}>
-          {product.name}
-        </Text>
-
-        <View style={styles.availabilityRow}>
-          <View
-            style={[
-              styles.availabilityPill,
-              { backgroundColor: availPalette.bg, borderColor: availPalette.border },
-            ]}
-          >
-            <View style={[styles.availabilityDot, { backgroundColor: availPalette.fg }]} />
-            <Text
-              style={[styles.availabilityText, { color: availPalette.fg }]}
-              numberOfLines={1}
-              translate={false}
-            >
-              {availability.label}
-            </Text>
-          </View>
-          {availability.secondaryLabel ? (
-            <Text style={[styles.lowStockHint, { color: colors.warning }]} numberOfLines={1}>
-              {availability.secondaryLabel}
-            </Text>
-          ) : null}
-        </View>
-
-        <View style={styles.productFooter}>
-          <Text
-            style={[styles.productPrice, selected && { color: accentOrange }]}
-            numberOfLines={1}
-            translate={false}
-          >
-            {displayPrice}
-          </Text>
-          <View
-            style={[
-              styles.addMark,
-              { backgroundColor: selected ? accentOrange : colors.signatureNavy },
-            ]}
-          >
-            <MaterialIcons
-              name={hasOptions || hasVariants ? 'tune' : selected ? 'add-shopping-cart' : 'add'}
-              size={19}
-              color={colors.onPrimary}
-            />
-          </View>
-        </View>
-      </View>
-    </Pressable>
-  );
-});
 
 const CategoryTile = React.memo(function CategoryTile({
   item,
@@ -265,7 +101,7 @@ function PosCatalogPanelInner({
   onShowAllProducts,
   onSelectCategory,
   products,
-  productQuantities = {},
+  productQuantities,
   onProductPress,
   onBarcodeScan,
   refreshing,
@@ -403,17 +239,17 @@ function PosCatalogPanelInner({
 
   const renderProduct = useCallback(
     ({ item }: { item: Product }) => (
-      <ProductTile
+      <PosProductCard
         product={item}
-        inCart={productQuantities[item.id] ?? 0}
+        explicitQuantity={productQuantities ? (productQuantities[item.id] ?? 0) : undefined}
         isOnline={isOnline}
-        styles={styles}
+        tablet={tablet}
         colors={c}
         salesChannelId={salesChannelId}
         onPress={onProductPress}
       />
     ),
-    [c, isOnline, onProductPress, productQuantities, salesChannelId, styles],
+    [c, isOnline, onProductPress, productQuantities, salesChannelId, tablet],
   );
 
   if (showCategoryRoot) {
@@ -508,143 +344,6 @@ function createStyles(c: AppColors, tablet: boolean) {
     categoryBody: { flex: 1, minWidth: 0, gap: 3 },
     categoryName: { ...textStart, color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.small, lineHeight: 18 },
     categoryCount: { ...textStart, color: c.textCaption, fontFamily: fonts.medium, fontSize: typography.micro },
-    productTile: {
-      minHeight: tablet ? 172 : 164,
-      borderRadius: radius.xl,
-      borderWidth: 1,
-      borderColor: c.border,
-      backgroundColor: c.surface,
-      overflow: 'hidden',
-    },
-    productTileUnavailable: {
-      borderColor: c.softDangerBorder,
-    },
-    productTileDisabled: {
-      opacity: 0.52,
-    },
-    productMediaPhoto: {
-      height: tablet ? 96 : 84,
-      width: '100%',
-      backgroundColor: c.surfaceMuted,
-      position: 'relative',
-      overflow: 'hidden',
-    },
-    productThumb: { width: '100%', height: '100%' },
-    productHeaderStrip: {
-      ...flexRow,
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.sm + 2,
-      paddingBottom: spacing.xs,
-    },
-    productHeaderStripSelected: {
-      paddingTop: spacing.sm + 2,
-    },
-    productMonogramBadge: {
-      width: 34,
-      height: 34,
-      borderRadius: radius.lg,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    productLetter: { fontFamily: fonts.extraBold, fontWeight: '800', fontSize: 15 },
-    selectedBadgeOverlay: {
-      position: 'absolute',
-      top: spacing.xs + 2,
-      start: spacing.xs + 2,
-      ...flexRow,
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: 4,
-      borderRadius: radius.pill,
-    },
-    selectedBadgeInline: {
-      ...flexRow,
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: 4,
-      borderRadius: radius.pill,
-    },
-    selectedBadgeText: {
-      fontFamily: fonts.extraBold,
-      fontSize: typography.caption,
-      fontWeight: '800',
-    },
-    productBody: {
-      flex: 1,
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.xs,
-      paddingBottom: spacing.md,
-      gap: spacing.xs + 2,
-      justifyContent: 'space-between',
-    },
-    productName: {
-      ...textStart,
-      color: c.text,
-      fontFamily: fonts.bold,
-      fontWeight: '700',
-      fontSize: typography.body,
-      lineHeight: 20,
-      minHeight: 40,
-    },
-    availabilityRow: {
-      ...flexRow,
-      alignItems: 'center',
-      flexWrap: 'wrap',
-      gap: 6,
-    },
-    availabilityPill: {
-      ...flexRow,
-      alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: radius.badge,
-      borderWidth: 1,
-      maxWidth: '100%',
-    },
-    availabilityDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-    },
-    availabilityText: {
-      fontFamily: fonts.bold,
-      fontWeight: '700',
-      fontSize: typography.micro,
-    },
-    lowStockHint: {
-      fontFamily: fonts.bold,
-      fontWeight: '700',
-      fontSize: typography.micro,
-    },
-    productFooter: {
-      ...flexRow,
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.sm,
-      marginTop: 2,
-    },
-    productPrice: {
-      ...textLtr,
-      color: c.text,
-      fontFamily: fonts.extraBold,
-      fontWeight: '800',
-      fontSize: typography.body + 1,
-      fontVariant: ['tabular-nums'],
-      flexShrink: 1,
-    },
-    addMark: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.lg,
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
-    },
     pressed: { opacity: 0.85 },
   });
 }

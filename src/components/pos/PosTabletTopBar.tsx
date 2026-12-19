@@ -331,7 +331,7 @@ function createStyles(c: AppColors) {
     },
     branchSlot: {
       flexShrink: 1,
-      maxWidth: 268,
+      maxWidth: 320,
       overflow: 'hidden',
     },
     statusCluster: {

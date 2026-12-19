@@ -9,6 +9,7 @@ import {
 import { AppRefreshControl } from '@/components/ui/AppRefreshControl';
 import { rtlDirection } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
+import { computePosGridColumns } from './posProductCardModel';
 
 type Props<T> = {
   data: T[];
@@ -44,8 +45,8 @@ export function PosFlexGrid<T>({
   ListEmptyComponent,
   refreshing,
   onRefresh,
-  gap = spacing.md,
-  contentPadding = spacing.md,
+  gap = 12,
+  contentPadding = 14,
   bottomPadding,
 }: Props<T>) {
   const safeCols = Math.max(1, columns);
@@ -63,6 +64,7 @@ export function PosFlexGrid<T>({
         row: {
           flexDirection: 'row',
           flexWrap: 'nowrap',
+          alignItems: 'stretch',
           gap,
           marginBottom: gap,
           ...rtlDirection,
@@ -134,12 +136,5 @@ export function PosFlexGrid<T>({
 }
 
 export function posGridColumns(containerWidth: number, tablet: boolean): number {
-  if (!tablet) {
-    if (containerWidth >= 600) return 3;
-    return 2;
-  }
-  if (containerWidth >= 1160) return 5;
-  if (containerWidth >= 780) return 4;
-  if (containerWidth >= 540) return 3;
-  return 2;
+  return computePosGridColumns(containerWidth, tablet);
 }

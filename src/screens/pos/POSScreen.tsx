@@ -845,14 +845,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
   );
 
   const cartItemCount = useMemo(() => cart.reduce((sum, line) => sum + line.quantity, 0), [cart]);
-  const productQuantities = useMemo(
-    () =>
-      cart.reduce<Record<number, number>>((acc, line) => {
-        acc[line.product_id] = (acc[line.product_id] ?? 0) + line.quantity;
-        return acc;
-      }, {}),
-    [cart],
-  );
   const prevCartCount = useRef(0);
   const [catalogRefreshing, setCatalogRefreshing] = useState(false);
   const [cartPulse, setCartPulse] = useState(false);
@@ -2064,7 +2056,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
           onExitCategory={handleExitCategory}
           activeCategoryName={activeCategoryName}
           filteredProducts={filteredProducts}
-          productQuantities={productQuantities}
           onProductPress={handleProductPress}
           onBarcodeScan={handleBarcodeScan}
           catalogRefreshing={catalogRefreshing}
@@ -2138,7 +2129,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
                 onExitCategory={handleExitCategory}
                 activeCategoryName={activeCategoryName}
                 products={filteredProducts}
-                productQuantities={productQuantities}
                 onProductPress={handleProductPress}
                 onBarcodeScan={handleBarcodeScan}
                 refreshing={catalogRefreshing}

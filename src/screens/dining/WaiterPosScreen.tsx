@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
+import { useNetworkStore } from '@/store/networkStore';
 import { waiterAPI, type WaiterSettlePayload } from '@/api/waiter';
 import { salesAPI } from '@/api/sales';
 import { kitchenPrintJobsAPI } from '@/api/kitchenPrintJobs';
@@ -72,7 +74,11 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
   useEffect(() => {
     if (!isFocused) return;
     void loadTables();
-    const t = setInterval(() => void loadTables({ silent: true }), 30000);
+    const t = setInterval(() => {
+      if (AppState.currentState && AppState.currentState !== 'active') return;
+      if (!useNetworkStore.getState().isOnline) return;
+      void loadTables({ silent: true });
+    }, 30000);
     return () => clearInterval(t);
   }, [loadTables, isFocused]);
 

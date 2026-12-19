@@ -3,6 +3,7 @@ import type { KitchenRoutingSnapshot } from '@/api/kitchenRouting';
 import { kitchenRoutingAPI } from '@/api/kitchenRouting';
 import { getServerPrinterMap } from '@/services/printing/branchPrintBinding';
 import { getPrinterProfiles } from '@/services/printing/printerProfiles';
+import { storageGet, storageSet } from '@/services/storage';
 import type { PrinterProfile } from '@/types/printing';
 import { resolveRoutingForProduct } from '@/utils/kitchenRoutingPolicy';
 
@@ -18,7 +19,12 @@ export type KitchenPrintGroup = {
 export { resolveRoutingForProduct };
 
 let snapshotCache: { branchId: string; at: number; data: KitchenRoutingSnapshot } | null = null;
+const inFlightLoads = new Map<string, Promise<KitchenRoutingSnapshot>>();
 const CACHE_MS = 60_000;
+
+function routingSnapshotKey(branchId: string): string {
+  return `madar.print.kitchen_routing.${branchId}`;
+}
 
 export async function loadKitchenRoutingSnapshot(
   branchId: string,
@@ -32,9 +38,57 @@ export async function loadKitchenRoutingSnapshot(
   ) {
     return snapshotCache.data;
   }
-  const data = await kitchenRoutingAPI.branchSnapshot(branchId, { per_page: 200, page: 1 });
-  snapshotCache = { branchId, at: Date.now(), data };
-  return data;
+
+  const existing = !force ? inFlightLoads.get(branchId) : undefined;
+  if (existing) return existing;
+
+  const task = (async () => {
+    try {
+      const data = await kitchenRoutingAPI.branchSnapshot(branchId, { per_page: 200, page: 1 });
+      snapshotCache = { branchId, at: Date.now(), data };
+      void storageSet(routingSnapshotKey(branchId), data).catch(() => undefined);
+      return data;
+    } catch (err) {
+      // Offline / backend unreachable >60s: fall back to last warm or persisted snapshot
+      // so LAN thermal kitchen tickets keep printing without internet (DEF-PRINT-OFFLINE-001).
+      if (snapshotCache && snapshotCache.branchId === branchId) {
+        return snapshotCache.data;
+      }
+      const persisted = await storageGet<KitchenRoutingSnapshot>(routingSnapshotKey(branchId));
+      if (persisted && persisted.categories && persisted.products) {
+        snapshotCache = { branchId, at: Date.now(), data: persisted };
+        return persisted;
+      }
+      throw err;
+    }
+  })().finally(() => {
+    inFlightLoads.delete(branchId);
+  });
+
+  inFlightLoads.set(branchId, task);
+  return task;
+}
+
+/** Synchronous lookup against the warm in-memory snapshot cache (zero async cart churn). */
+export function resolveKitchenRouteSync(
+  branchId: string,
+  product: ProductRef,
+): {
+  kitchen_route_type: 'screen' | 'printer' | 'none';
+  kitchen_printer_id: string | null;
+  kitchen_station_id: string | null;
+} | null {
+  if (!snapshotCache || snapshotCache.branchId !== branchId) return null;
+  const routing = resolveRoutingForProduct(
+    product,
+    snapshotCache.data.categories,
+    snapshotCache.data.products.data,
+  );
+  return {
+    kitchen_route_type: routing.type,
+    kitchen_printer_id: routing.type === 'printer' ? routing.printerId : null,
+    kitchen_station_id: routing.type === 'screen' ? routing.stationId : null,
+  };
 }
 
 /** Resolve kitchen route metadata for a single product (web cart line kitchen_* stamps). */

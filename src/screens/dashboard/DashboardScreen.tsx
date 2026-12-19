@@ -137,6 +137,8 @@ export function DashboardScreen({ navigation }: Props) {
     const id = setInterval(() => {
       if (AppState.currentState && AppState.currentState !== 'active') return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      if (!require('@/store/networkStore').useNetworkStore.getState().isOnline) return;
       lastFetchedAtRef.current = Date.now();
       void refreshNow({ silent: true });
     }, 30000);

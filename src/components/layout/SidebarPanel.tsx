@@ -10,6 +10,7 @@ import { flexRow, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { usePosStore } from '@/store/posStore';
 import { useThemeStore } from '@/store/themeStore';
 import { hasFeature, hasPermission } from '@/utils/permissions';
 import { buildMobileSidebarMenu, type MobileSidebarMenuItem } from '@/navigation/buildSidebarMenu';
@@ -228,10 +229,15 @@ export function SidebarPanel({
             bg={c.softDanger}
             border={c.softDangerBorder}
             onPress={() => {
+              const pendingCount = usePosStore.getState().pendingOrders.length;
+              const logoutMsg =
+                pendingCount > 0
+                  ? `هل تريد إنهاء الجلسة الحالية من التطبيق؟\n\nتنبيه: يوجد ${pendingCount} طلبات أوفلاين غير مزامنة على هذا الجهاز. ستبقى محفوظة محلياً ولن تُفقد، ويُفضّل مزامنتها قبل تسجيل الخروج.`
+                  : 'هل تريد إنهاء الجلسة الحالية من التطبيق؟';
               void dialog
                 .confirm({
                   title: t('header.logout'),
-                  message: 'هل تريد إنهاء الجلسة الحالية من التطبيق؟',
+                  message: logoutMsg,
                   confirmLabel: t('header.logout'),
                   cancelLabel: t('header.cancel'),
                   destructive: true,

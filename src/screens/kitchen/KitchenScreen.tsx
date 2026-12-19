@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
+import { useNetworkStore } from '@/store/networkStore';
 import { kitchenAPI } from '@/api/kitchen';
 import { kitchenStationsAPI } from '@/api/kitchenStations';
 import { ListScreenLayout } from '@/components/layout';
@@ -71,10 +72,12 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
     });
   }, [reloadStats]);
 
-  // Web KDS polls every 5s while the display is active.
+  // Web KDS polls every 5s while focused, online, and foregrounded (DEF-NET-001).
   useEffect(() => {
     if (!focused) return;
     const timer = setInterval(() => {
+      if (AppState.currentState && AppState.currentState !== 'active') return;
+      if (!useNetworkStore.getState().isOnline) return;
       void refresh();
       reloadStats();
     }, POLL_MS);

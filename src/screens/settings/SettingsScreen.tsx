@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/feedback';
 import { BranchSwitcherScreen } from './BranchSwitcherScreen';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { usePosStore } from '@/store/posStore';
 import { authAPI } from '@/api/auth';
 import { normalizeApiError } from '@/utils/errors';
 import { useColors } from '@/hooks/useColors';
@@ -29,6 +30,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
   const tablet = isProductTablet(getProductLayoutTier(width));
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
+  const pendingOrdersCount = usePosStore((state) => state.pendingOrders.length);
   const activeBranch = useBranchStore((state) => state.activeBranch);
   const viewMode = useBranchStore((state) => state.viewMode);
   const canUsers = hasPermission(user, ['manage_users', 'view_users', 'access_admin_routes']);
@@ -359,7 +361,11 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
       <ConfirmDialog
         visible={logoutConfirm}
         title={tx('تأكيد الخروج')}
-        message={tx('هل تريد إنهاء الجلسة الحالية من التطبيق؟')}
+        message={
+          pendingOrdersCount > 0
+            ? `${tx('هل تريد إنهاء الجلسة الحالية من التطبيق؟')}\n\nتنبيه: يوجد ${pendingOrdersCount} طلبات أوفلاين غير مزامنة على هذا الجهاز. ستبقى محفوظة محلياً ولن تُفقد، ويُفضّل مزامنتها قبل تسجيل الخروج.`
+            : tx('هل تريد إنهاء الجلسة الحالية من التطبيق؟')
+        }
         confirmLabel={tx('خروج')}
         onConfirm={() => {
           setLogoutConfirm(false);

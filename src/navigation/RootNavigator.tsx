@@ -37,6 +37,14 @@ export function RootNavigator() {
     };
   }, [startNetwork]);
 
+  // DEF-SYNC-003: Trigger immediate sync on cold startup once auth bootstrap finishes
+  // instead of waiting a full 60s interval when pending offline orders exist.
+  useEffect(() => {
+    if (!bootstrapping && token) {
+      void syncAll();
+    }
+  }, [bootstrapping, token]);
+
   if (bootstrapping) {
     return (
       <View style={[{ flex: 1, justifyContent: 'center' }, screenRtl]}>

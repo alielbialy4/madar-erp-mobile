@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { AuthSession, User } from '@/types/api';
 import { authAPI } from '@/api/auth';
 import { tenantAPI } from '@/api/tenant';
+import { env } from '@/config/env';
 import { bumpSessionGeneration, cancelPendingPermissionRefresh, setUnauthorizedHandler } from '@/api/client';
 import { secureGet, secureSet, storageKeys, storageSet } from '@/services/storage';
 import { clearLocalSessionData } from '@/services/session/clearLocalSessionData';
@@ -30,6 +31,22 @@ type AuthState = {
   logout: () => Promise<void>;
   clearLocalSession: () => Promise<void>;
 };
+
+function resolveEffectiveTenantSlug(explicit?: string | null, user?: User | null): string | null {
+  const fromExplicit = explicit?.trim();
+  if (fromExplicit) return fromExplicit;
+  const fromUser = (user as (User & { tenant_slug?: string | null; tenant?: { slug?: string | null } | null }) | null);
+  const candidate = fromUser?.tenant_slug?.trim() || fromUser?.tenant?.slug?.trim() || env.defaultTenantSlug?.trim();
+  return candidate || null;
+}
+
+function userBranchFingerprint(user: User | null): string {
+  if (!user) return '';
+  const roles = Array.isArray(user.roles) ? [...user.roles].sort().join(',') : '';
+  const perms = Array.isArray(user.permissions) ? [...user.permissions].sort().join(',') : '';
+  const branchId = (user as User & { branch_id?: string | null }).branch_id ?? '';
+  return `${user.id}|${branchId}|${roles}|${perms}`;
+}
 
 async function persistSession(session: AuthSession): Promise<void> {
   await secureSet(storageKeys.authSession, session);
@@ -75,7 +92,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
         set({ bootstrapping: false, token: null, user: null });
         return;
       }
-      set({ token: session.token, user: session.user, tenantSlug: session.tenant_slug ?? null });
+      const effectiveSlug = resolveEffectiveTenantSlug(session.tenant_slug, session.user);
+      set({ token: session.token, user: session.user, tenantSlug: effectiveSlug });
       await useBranchStore.getState().bootstrap(session.user);
       void refreshTenantThemeColor();
       try {
@@ -91,7 +109,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         bumpSessionGeneration();
         await clearLocalSessionData();
         set({ token: null, user: null, tenantSlug: null });
-        const slug = tenant_slug?.trim();
+        const slug = tenant_slug?.trim() || env.defaultTenantSlug?.trim() || '';
         if (slug) await storageSet(storageKeys.tenantSlug, slug);
         const cleanEmail = email.trim();
         const response = await authAPI.login(
@@ -104,9 +122,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
         const token = response.data?.token;
         const user = response.data?.user;
         if (!token || !user) throw new Error(response.message || 'تعذر تسجيل الدخول');
-        const session: AuthSession = { token, user, tenant_slug: slug || undefined };
+        const effectiveSlug = resolveEffectiveTenantSlug(slug, user);
+        const session: AuthSession = { token, user, tenant_slug: effectiveSlug ?? undefined };
         await persistSession(session);
-        set({ token, user, tenantSlug: slug || null, loading: false, bootstrapping: true });
+        set({ token, user, tenantSlug: effectiveSlug, loading: false, bootstrapping: true });
         await useBranchStore.getState().bootstrap(user);
         set({ bootstrapping: false });
         void import('./posStore').then(({ usePosStore }) => usePosStore.getState().refreshPendingOrders());
@@ -122,15 +141,22 @@ export const useAuthStore = create<AuthState>((set, get) => {
     refreshMe: async () => {
       const token = get().token;
       if (!token) return;
+      const prevUser = get().user;
       const response = await authAPI.me();
       if (get().token !== token) return;
       const user = response.data?.user;
       if (user) {
-        const session: AuthSession = { token, user, tenant_slug: get().tenantSlug ?? undefined };
+        const effectiveSlug = resolveEffectiveTenantSlug(get().tenantSlug, user);
+        const session: AuthSession = { token, user, tenant_slug: effectiveSlug ?? undefined };
         await persistSession(session);
         if (get().token !== token) return;
-        set({ user, bootstrapping: false });
-        await useBranchStore.getState().bootstrap(user);
+        const alreadyHasBranches = useBranchStore.getState().branches.length > 0;
+        const scopeChanged = userBranchFingerprint(prevUser) !== userBranchFingerprint(user);
+        set({ user, tenantSlug: effectiveSlug, bootstrapping: false });
+        // Avoid redundant cold-start branchStore.bootstrap() when session user & branches already loaded (PERF-007).
+        if (!alreadyHasBranches || scopeChanged) {
+          await useBranchStore.getState().bootstrap(user);
+        }
       } else {
         set({ bootstrapping: false });
       }

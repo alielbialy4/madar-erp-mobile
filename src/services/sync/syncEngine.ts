@@ -47,6 +47,15 @@ function isConnectivityOrAuthHold(category?: string): boolean {
   return category === 'auth' || category === 'network';
 }
 
+function refreshPosPendingOrders(): void {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    void require('@/store/posStore').usePosStore?.getState?.()?.refreshPendingOrders?.();
+  } catch {
+    // Store unavailable in isolated Node unit tests.
+  }
+}
+
 function reloadPosCatalog(): void {
   if (!useBranchStore.getState().activeBranch?.id) return;
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -204,23 +213,22 @@ export async function syncPendingPosOrders(options?: { ignoreBackoff?: boolean }
           normalized.category === 'conflict' ||
           normalized.category === 'client'
         ) {
-          await Promise.all(
-            clientIds.map((id) =>
-              quarantinePendingOrder(id, normalized.message, normalized.code ?? normalized.category),
-            ),
-          );
+          // Serialize AsyncStorage queue mutations to avoid lost-update races (DEF-SYNC-001).
+          for (const id of clientIds) {
+            await quarantinePendingOrder(id, normalized.message, normalized.code ?? normalized.category);
+          }
         } else {
-          await Promise.all(
-            clientIds.map((id) =>
-              failPendingOrder(id, normalized.message, {
-                errorCode: normalized.code,
-                scheduleBackoff: true,
-              }),
-            ),
-          );
+          for (const id of clientIds) {
+            await failPendingOrder(id, normalized.message, {
+              errorCode: normalized.code,
+              scheduleBackoff: true,
+            });
+          }
         }
       }
     }
+
+    refreshPosPendingOrders();
 
     if (pushed > 0) {
       reloadPosCatalog();
@@ -231,7 +239,7 @@ export async function syncPendingPosOrders(options?: { ignoreBackoff?: boolean }
 
     return { pushed, errors };
   } catch (err) {
-    if (__DEV__) {
+    if (typeof __DEV__ !== 'undefined' && __DEV__) {
       console.error('[sync] syncPendingPosOrders failed', err instanceof Error ? err.stack : err);
     }
     const normalized = normalizeApiError(err);

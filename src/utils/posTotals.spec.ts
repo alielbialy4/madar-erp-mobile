@@ -252,4 +252,50 @@ const bogoTotals = computePosCheckoutTotals({
 });
 assert.equal(bogoTotals.promotionDiscount, 10);
 
+const inclusiveExact = computePosCheckoutTotals({
+  lines: [{ product_id: 1, product_name: 'Meal', quantity: 1, unit_price: 114, discount: 0 }],
+  products: [{ id: 1, name: 'Meal' } as Product],
+  settings: { tax_enabled: true, tax_rate: 14, tax_inclusive: true },
+  branchId: '1',
+  orderType: 'takeaway',
+});
+assert.equal(inclusiveExact.taxInclusive, true);
+assert.equal(inclusiveExact.tax, 14);
+assert.equal(inclusiveExact.total, 114);
+
+const inclusiveRounded = computePosCheckoutTotals({
+  lines: [{ product_id: 1, product_name: 'Drink', quantity: 1, unit_price: 100, discount: 0 }],
+  products: [{ id: 1, name: 'Drink' } as Product],
+  settings: { tax_enabled: true, tax_rate: 14, tax_inclusive: true },
+  branchId: '1',
+  orderType: 'dine_in',
+});
+assert.equal(inclusiveRounded.tax, 12.28);
+assert.equal(inclusiveRounded.total, 100);
+
+const inclusiveComplex = computePosCheckoutTotals({
+  lines: [{ product_id: 1, product_name: 'Combo', quantity: 2, unit_price: 100, discount: 0 }],
+  products: [{ id: 1, name: 'Combo' } as Product],
+  settings: {
+    tax_enabled: true,
+    tax_rate: 14,
+    tax_inclusive: true,
+    service_charge_enabled: true,
+    service_charge_type: 'percentage',
+    service_charge_value: 10,
+    service_charge_apply_to: 'dine_in',
+  },
+  branchId: '1',
+  orderType: 'dine_in',
+  manualDiscount: 20,
+  couponDiscount: 66,
+  deliveryFee: 10,
+  loyaltyDiscount: 5,
+});
+assert.equal(inclusiveComplex.afterDiscount, 114);
+assert.equal(inclusiveComplex.tax, 14);
+assert.equal(inclusiveComplex.serviceCharge, 11.4);
+assert.equal(inclusiveComplex.totalBeforeLoyalty, 135.4);
+assert.equal(inclusiveComplex.total, 130.4);
+
 console.log('posTotals.spec.ts: OK');

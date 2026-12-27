@@ -52,11 +52,51 @@ export function branchTaxMode(settings: Record<string, unknown>): 'enabled' | 'd
   return 'disabled';
 }
 
+/** Parse a decimal value to a scaled integer (mirrors PosMoney::toScaledInteger). */
+function toScaledInteger(value: string | number, scaleDigits: number): number {
+  const text = typeof value === 'number' ? (Number.isFinite(value) ? String(value) : '') : value.trim();
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(text);
+  if (!match) return 0;
+  const negative = match[1] === '-';
+  const digits = `${match[2]}${match[3] ?? ''}`;
+  const fractionLen = (match[3] ?? '').length;
+  const exponent = Number(match[4] ?? 0);
+  const shift = scaleDigits + exponent - fractionLen;
+  let magnitude: number;
+  if (shift >= 0) {
+    magnitude = Number(`${digits}${'0'.repeat(shift)}`);
+  } else {
+    const keptLen = Math.max(0, digits.length + shift);
+    const kept = digits.slice(0, keptLen) || '0';
+    const discarded = digits.slice(keptLen);
+    magnitude = Number(kept);
+    if (discarded.length > 0 && discarded[0] >= '5') magnitude += 1;
+  }
+  return negative && magnitude !== 0 ? -magnitude : magnitude;
+}
+
+function roundRatioHalfAwayFromZero(numerator: number, denominator: number): number {
+  const sign = numerator < 0 ? -1 : 1;
+  const abs = Math.abs(numerator);
+  const quotient = Math.floor(abs / denominator);
+  const remainder = abs % denominator;
+  return sign * (quotient + (remainder >= Math.ceil(denominator / 2) ? 1 : 0));
+}
+
 /** Tax rates in branch settings and sale snapshots use percentage points (14 means 14%). */
 function taxAmountFromPercentagePoints(taxableAmount: number, ratePercentagePoints: number): number {
-  const base = Math.max(0, Number(taxableAmount) || 0);
-  const rate = Math.max(0, Number(ratePercentagePoints) || 0);
-  return Math.round(base * rate) / 100;
+  const baseMinor = toScaledInteger(Math.max(0, Number(taxableAmount) || 0), 2);
+  const scaledPercent = toScaledInteger(Math.max(0, Number(ratePercentagePoints) || 0), 4);
+  if (baseMinor <= 0 || scaledPercent <= 0) return 0;
+  return roundRatioHalfAwayFromZero(baseMinor * scaledPercent, 1_000_000) / 100;
+}
+
+/** Extract VAT already included in a gross amount: roundHalfAway(gross * rate / (100 + rate)). */
+function taxInclusiveAmountFromPercentagePoints(taxableAmount: number, ratePercentagePoints: number): number {
+  const grossMinor = toScaledInteger(Math.max(0, Number(taxableAmount) || 0), 2);
+  const scaledPercent = toScaledInteger(Math.max(0, Number(ratePercentagePoints) || 0), 4);
+  if (grossMinor <= 0 || scaledPercent <= 0) return 0;
+  return roundRatioHalfAwayFromZero(grossMinor * scaledPercent, 1_000_000 + scaledPercent) / 100;
 }
 
 function computeCheckoutTax(params: {
@@ -71,7 +111,10 @@ function computeCheckoutTax(params: {
   if (mode === 'enabled') {
     const taxRate = Math.max(0, Number(params.settings.tax_rate ?? 0) || 0);
     if (taxRate <= 0) return 0;
-    return taxAmountFromPercentagePoints(params.afterDiscount, taxRate);
+    const inclusive = truthySetting(params.settings.tax_inclusive);
+    return inclusive
+      ? taxInclusiveAmountFromPercentagePoints(params.afterDiscount, taxRate)
+      : taxAmountFromPercentagePoints(params.afterDiscount, taxRate);
   }
 
   const byId = new Map(params.products.map((p) => [p.id, p]));
@@ -129,6 +172,7 @@ export type PosCheckoutTotals = {
   couponDiscount: number;
   afterDiscount: number;
   tax: number;
+  taxInclusive: boolean;
   serviceCharge: number;
   deliveryFee: number;
   loyaltyDiscount: number;
@@ -175,6 +219,7 @@ export function computePosCheckoutTotals(params: {
   );
   const afterDiscount = Math.max(0, gross - promotionDiscount - manualDiscount - couponDiscount);
 
+  const taxInclusive = branchTaxMode(params.settings) === 'enabled' && truthySetting(params.settings.tax_inclusive);
   const tax = computeCheckoutTax({
     lines: params.lines,
     products: params.products,
@@ -184,9 +229,10 @@ export function computePosCheckoutTotals(params: {
 
   const serviceCharge = computeServiceCharge(params.settings, params.orderType, afterDiscount);
   const deliveryFee = Math.max(0, params.deliveryFee ?? 0);
-  const loyaltyDiscount = Math.min(Math.max(0, params.loyaltyDiscount ?? 0), afterDiscount + tax + serviceCharge + deliveryFee);
+  const taxContribution = taxInclusive ? 0 : tax;
+  const loyaltyDiscount = Math.min(Math.max(0, params.loyaltyDiscount ?? 0), afterDiscount + taxContribution + serviceCharge + deliveryFee);
 
-  const totalBeforeLoyalty = Math.round((afterDiscount + tax + serviceCharge + deliveryFee) * 100) / 100;
+  const totalBeforeLoyalty = Math.round((afterDiscount + taxContribution + serviceCharge + deliveryFee) * 100) / 100;
   const total = Math.max(0, Math.round((totalBeforeLoyalty - loyaltyDiscount) * 100) / 100);
   const invoiceDiscount = Math.round((lineDiscount + manualDiscount + promotionDiscount + couponDiscount) * 100) / 100;
 
@@ -200,6 +246,7 @@ export function computePosCheckoutTotals(params: {
     couponDiscount,
     afterDiscount,
     tax,
+    taxInclusive,
     serviceCharge,
     deliveryFee,
     loyaltyDiscount,

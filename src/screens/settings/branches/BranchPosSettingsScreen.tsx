@@ -412,6 +412,11 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
               value={settings.tax_name}
               onChangeText={(v) => setSettings((s) => ({ ...s, tax_name: v }))}
             />
+            <SwitchRow
+              label={t('الأسعار شاملة الضريبة', 'Tax-inclusive prices')}
+              value={settings.tax_inclusive}
+              onValueChange={(v) => setSettings((s) => ({ ...s, tax_inclusive: v }))}
+            />
           </>
         ) : null}
       </FormSection>

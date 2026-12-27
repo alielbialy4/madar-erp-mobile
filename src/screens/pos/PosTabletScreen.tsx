@@ -96,7 +96,7 @@ type Props = {
   filteredProducts: Product[];
   productQuantities?: Record<number, number>;
   onProductPress: (product: Product) => void;
-  onBarcodeScan?: (code: string) => boolean;
+  onBarcodeScan?: (code: string, source?: 'wedge' | 'camera') => boolean;
   catalogRefreshing: boolean;
   onRefreshCatalog: () => void;
   cartPanelProps: CartPanelProps;

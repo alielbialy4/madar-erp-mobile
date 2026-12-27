@@ -909,7 +909,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
   );
 
   const handleBarcodeScan = useCallback(
-    (code: string) => {
+    (code: string, source: 'wedge' | 'camera' = 'wedge') => {
       const trimmed = code.trim();
       if (!trimmed) return false;
       const exact = findProductByScan(products, trimmed);
@@ -917,7 +917,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         handleProductPress(exact);
         return true;
       }
-      if (!looksLikeBarcodeScan(trimmed)) return false;
+      if (source === 'wedge' && !looksLikeBarcodeScan(trimmed)) return false;
       setPosNotice(tx('لم يُعثر على منتج بهذا الباركود في الكاتالوج المحلي.'));
       return false;
     },

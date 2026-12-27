@@ -17,12 +17,12 @@ const accounts: FinancialAccount[] = [
     legacy_vault_id: 'vault-register',
     is_default: false,
   },
-  { id: 'card-1', name: 'جهاز البطاقة', payment_method: 'card', masked_identifier: '****1234' },
+  { id: 'card-1', name: 'جهاز البطاقة', payment_method: 'card', account_type: 'card_terminal', masked_identifier: '****1234' },
   { id: 'insta-1', name: 'Instapay الرئيسي', payment_method: 'instapay', provider_name: 'Bank', is_active: true },
 ];
 
 assert.equal(availablePaymentAccounts(accounts, 'card')[0]?.id, 'card-1');
-assert.equal(defaultPaymentAccount(accounts, 'cash')?.id, 'cash-1');
+assert.equal(defaultPaymentAccount(accounts, 'cash'), undefined);
 assert.equal(availablePaymentAccounts(accounts, 'cash', 'other-vault').length, 0);
 assert.equal(defaultPaymentAccount(accounts, 'cash', 'vault-1')?.id, 'cash-1');
 assert.deepEqual(buildCanonicalPaymentLine({ accounts, paymentMethod: 'card', accountId: 'card-1', amount: 25 }), {
@@ -58,7 +58,7 @@ assert.deepEqual(buildCanonicalPaymentLine({
 assert.deepEqual(buildCanonicalSplitPaymentLines([
   { payment_method: 'cash', financial_account_id: 'cash-1', amount: '10' },
   { payment_method: 'instapay', financial_account_id: 'insta-1', amount: '15' },
-], accounts), [
+], accounts, 'vault-1'), [
   { financial_account_id: 'cash-1', vault_id: 'vault-1', amount: 10, payment_method: 'cash' },
   { financial_account_id: 'insta-1', amount: 15, payment_method: 'instapay' },
 ]);

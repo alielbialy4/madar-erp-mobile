@@ -8,7 +8,7 @@ assert.equal(inventoryStatusLabel(null), '—');
 
 assert.equal(
   inventoryDocumentReference({ id: 'a1c4348f-2b9d-4f22-a100-123456789abc' }, 'جرد'),
-  ['جرد #', 'a1c4348f'].join(''),
+  'جرد \u2066#A1C4348F\u2069',
 );
 assert.equal(inventoryDocumentReference({ reference_no: 'TR-102' }, 'تحويل'), 'TR-102');
 
